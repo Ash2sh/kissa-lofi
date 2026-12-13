@@ -1,25 +1,24 @@
 <div align="center">
 
-<img src="assets/kissa-icon.png" width="128" height="128" alt="Kissa App Icon" />
+<img src="assets/kissa-icon.png" width="120" height="120" alt="Kissa App Icon" />
 
 # Kissa
 
-### Your whisper-quiet, offline-first lofi café — built in 100% Pure Rust.
+### Your quiet, offline lofi café for studying, working, and unwinding.
 
-*No browser tabs. No Electron. No WebView2. Just cozy rain, warm beats, your own wallpapers & music, and ~73% less RAM.*
+*Warm beats, rain & fireplace soundscapes, cozy animated rooms or your own wallpapers, and built-in focus & sleep timers — free, private, and 100% offline.*
 
 [![CI](https://github.com/Ash2sh/kissa-lofi/actions/workflows/ci.yml/badge.svg)](https://github.com/Ash2sh/kissa-lofi/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/tag/Ash2sh/kissa-lofi?label=alpha&color=7c3aed&style=flat)](https://github.com/Ash2sh/kissa-lofi/tags)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22c55e?style=flat)](LICENSE)
-[![Built with Rust](https://img.shields.io/badge/built%20with-100%25%20Rust-f97316?style=flat&logo=rust&logoColor=white)](https://www.rust-lang.org/)
-[![WebAssembly Plugins](https://img.shields.io/badge/plugins-WebAssembly-654FF0?style=flat&logo=webassembly&logoColor=white)](plugins/README.md)
+[![Platforms](https://img.shields.io/badge/platforms-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-f4a950?style=flat)](#getting-started)
 
-[Features](#features) ·
+[What You Can Do](#what-you-can-do) ·
+[Use Your Own Files](#use-your-own-files) ·
 [Getting Started](#getting-started) ·
-[Benchmarks](#why-pure-rust) ·
 [Shortcuts](#keyboard-shortcuts) ·
-[Plugins](#webassembly-plugins) ·
-[Contributing](#contributing)
+[Roadmap](#roadmap) ·
+[For Developers](#for-developers--technical-details)
 
 <br />
 
@@ -31,30 +30,38 @@
 
 ## What is Kissa?
 
-Named after Japan's cozy, dimly lit listening cafés (*jazz kissa*), **Kissa** is a fast, distraction-free desktop lofi player inspired by the [LofiCafe](https://lofi.cafe/) website.
+Named after Japan's cozy, dimly lit listening cafés (*jazz kissa*), **Kissa** gives you a calm desktop space for studying, deep work, reading, or drifting off to sleep — inspired by [LofiCafe](https://lofi.cafe/).
 
-Most lofi apps run inside a browser tab or bundle Chromium/WebView2 — quietly burning 400–600 MB of RAM just to play rain and beats. Kissa replaces the entire browser stack with a **single 7 MB native Rust executable** (`eframe`/`egui` + `cpal` + `symphonia`) that launches instantly, works **100% offline**, and stays completely out of your way while you code, study, or unwind.
+There are no distracting browser tabs, no accounts, no ads, and no internet connection required. Kissa opens straight into a warm animated room, stays light on your computer, and gently fades its buttons out of sight whenever your mouse rests so only the atmosphere remains.
 
 ---
 
-## Features
+## What You Can Do
 
-- **Atmospheric Scenes & Custom Wallpapers** — Includes 4 animated GPU scenes (*Rainy Window Cat*, *Neon Rain Skyline*, *Midnight Starlight*, *Warm Study Dusk*), or drop in your own **photos** (`.jpg`, `.png`, `.webp`, `.gif`) and looping **videos** (`.mp4`, `.webm`, `.mov`, `.mkv`) with live rain, falling snow, CRT scanlines, warm tint, dimmer, and vignette overlays, instant room cycling (`V`), and **Low-Power Mode** (`L`).
-- **Instant Offline Radio + Your Music Library** — Start listening immediately with 4 built-in procedural lofi stations (*Chilling*, *Focusing*, *Drifting*, *Unwinding*) filtered by mood, or scan your local `.mp3`, `.flac`, `.wav`, `.ogg`, `.m4a`, and `.aac` folders with shuffle, repeat, top-edge capsule seeking, spinning vinyl Now Playing, and a live 16-bar audio spectrum fused onto the volume slider.
-- **8-Layer Ambient Soundscape Mixer** — Blend *Rain*, *Vinyl*, *Fireplace*, *Thunder*, *Night Wind*, *Cafe*, *Forest*, and *Ocean* in real time over any station or local track, with scene-paired **Scene Sounds** and 5 one-click **Quick Mix Presets**.
-- **5-Band EQ & Warm Tape Filter** — Shape your sound with a master EQ bypass toggle, live frequency response curve, descriptive presets, 5 parametric bands, low-pass tape warmth cutoff, and custom presets.
-- **Focus & Sleep Timers** — Stay in flow with a circular Pomodoro timer, 3 procedural completion chimes (*Bell*, *Singing Bowl*, *Soft Rhodes*), a draggable pinned Focus mini-widget, and local session checklist — or drift off with named Sleep presets (*Nap 15m*..*Cycle 90m*) and a smooth 30s fade-out that restores volume if canceled.
-- **One-Click Atmosphere Scenes & Offline Sharing** — Save your favorite visual + EQ + ambience + music combinations as Scenes, and share them offline using compact `lofi-scene-v1:...` codes.
-- **Compact Capsule Dock & WebAssembly Plugins** — Every module implements the unified `LofiPlugin` trait: high-frequency tools live on the compact floating capsule (with secondary tools in the `•••` flyout or an optional Expanded Dock mode in the `≡` menu), paired with an ambient clock and gentle 6s idle auto-fade HUD. Drop `.wasm` or `.wat` plugins onto the window to add new dock buttons and live DSP effects safely in a sandbox.
-- **Private & Local-First** — Zero accounts, zero ads, zero telemetry. Everything stays on your machine.
+- **Cozy Animated Rooms & Custom Wallpapers** — Choose from 4 built-in animated rooms (*Rainy Window Cat*, *Neon Rain Skyline*, *Midnight Starlight*, *Warm Study Dusk*), or bring your own photos and looping videos. Layer gentle rain, falling snow, warm tint, room dimmer, or retro CRT glow — press `V` to cycle rooms, `H` for **Cinema Mode** (hide all controls), or `L` for **Low-Power Mode** to save laptop battery.
+- **Instant Offline Music + Your Own Library** — Start listening right away with 4 built-in mood stations (*Chilling*, *Focusing*, *Drifting*, *Unwinding*), or add your own `.mp3`, `.flac`, `.wav`, `.ogg`, `.m4a`, and `.aac` folders with shuffle, repeat, live audio bars on the volume slider, and smooth 1–2 second **crossfades** when switching songs, stations, or scenes.
+- **Mix Your Own Background Sounds** — Blend 8 cozy ambient layers (*Rain*, *Vinyl Crackle*, *Fireplace*, *Thunder*, *Night Wind*, *Café*, *Forest*, *Ocean*) alongside 5 one-click presets and up to 4 of your own local sound loops. Turn on **"Keep playing when music is paused"** whenever you only want rain or fireplace audio while reading.
+- **Warm EQ & Speaker Picker** — Shape the tone with a 5-band equalizer, descriptive presets, and a warm tape smoothness slider. Switch between headphones and speakers live from the top-right `≡` menu or by right-clicking the speaker icon on the bottom bar.
+- **Focus & Sleep Timers** — Stay in flow with a circular Pomodoro timer, 3 gentle completion chimes (*Bell*, *Singing Bowl*, *Soft Rhodes*), a draggable mini focus pill, and a simple session checklist. Ready to wind down? Pick a Sleep preset (*Nap 15m*..*Cycle 90m*) for a smooth 30-second fade-out that quietly stops both music and ambience when time is up.
+- **Save & Share Favorite Vibes** — Save any combination of room, music, soundscape, and EQ as a one-click **Scene**, and share presets with friends offline using compact `lofi-scene-v1:...` codes. Everything stays strictly on your computer — zero logins, zero tracking.
+
+---
+
+## Use Your Own Files
+
+Once Kissa is open, just **drag and drop files onto the window**:
+
+- **Music** (`.mp3`, `.flac`, `.wav`, `.ogg`, `.m4a`, `.aac`) — adds to your local library and plays right away.
+- **Photos & Looping Videos** (`.jpg`, `.png`, `.webp`, `.gif`, `.mp4`, `.webm`, `.mov`, `.mkv`) — sets directly as your room background.
+- **Custom Ambient Loops** — open **Sounds → Local Ambient Loops** (`+ Files` or `+ Folder`) to layer up to 4 personal rain, café, or nature recordings.
+
+> **Video wallpaper note:** Built-in scenes, photo/GIF wallpapers, and all music and ambient audio work right out of the box. For looping `.mp4` / `.webm` / `.mov` / `.mkv` video backgrounds, Kissa uses [FFmpeg](https://ffmpeg.org/) if installed on your computer.
 
 ---
 
 ## Getting Started
 
-### Quick Install (Build from Source)
-
-You only need the **[Rust toolchain](https://rustup.rs/)** — no Node.js, npm, or WebView2 required.
+> **Early Alpha:** One-click installers for Windows, macOS, and Linux are coming on the Roadmap. Until the first packaged release is ready, you can run Kissa locally in three commands using the free [Rust installer](https://rustup.rs/).
 
 ```bash
 git clone https://github.com/Ash2sh/kissa-lofi.git
@@ -62,12 +69,10 @@ cd kissa-lofi
 cargo run --release
 ```
 
-> **Optional for local video wallpapers:** Install **[FFmpeg](https://ffmpeg.org/)** (`ffmpeg` and `ffprobe` on your `PATH`) to stream looping `.mp4` / `.webm` / `.mov` / `.mkv` videos in a single reused GPU texture. Photos, built-in scenes, and all audio work without FFmpeg.
-
 <details>
-<summary><strong>Linux System Dependencies</strong></summary>
+<summary><strong>Linux (Ubuntu / Debian) one-time setup</strong></summary>
 
-On Debian/Ubuntu, install the native audio & windowing headers first:
+Install audio and windowing development libraries before building:
 
 ```bash
 sudo apt-get update
@@ -76,100 +81,124 @@ sudo apt-get install -y libasound2-dev libgtk-3-dev libxkbcommon-dev libwayland-
 
 </details>
 
-### Drag & Drop Anything
-
-Once Kissa is open, simply **drag and drop files directly onto the window**:
-- **`.mp3` / `.flac` / `.wav` / `.ogg` / `.m4a`** — adds to your local library and starts playing immediately.
-- **`.mp4` / `.webm` / `.jpg` / `.png` / `.webp`** — sets as your live looping background wallpaper.
-- **`.wasm` / `.wat`** — installs directly into your plugins folder and adds a new button to the bottom dock.
-
----
-
-## Why Pure Rust?
-
-Measured on Windows x64 (`--release`, LTO + stripped) while streaming an `854×480` H.264 video wallpaper + local MP3 + Rain ambience + Wasm Tape Lab DSP over 23 seconds:
-
-| Workload | Previous WebView2 Build (`v0.1`) | Pure-Rust Native (`v0.2`) | Improvement |
-| :--- | :---: | :---: | :---: |
-| **Idle (Canvas Scene — RAM Working Set)** | `409.1 MB` *(7 procs)* | **`102.2 MB`** *(1 proc)* | **-75.0%** |
-| **Video + Music + Rain (RAM Working Set)** | `519.2 MB` *(8 procs)* | **`140.9 MB`** *(3 procs)* | **-72.9%** |
-| **Video + Music + Rain (Steady Private)** | `300.4 MB` *(8 procs)* | **`166.8 MB`** *(3 procs)* | **-44.5%** |
-| **Video Decode Init Peak (Private)** | `460.9 MB` | **`167.1 MB`** | **-63.7%** |
-| **Standalone Binary Size** | `5.29 MB` *(+ ~150 MB WebView2)* | **`6.96 MB`** *(zero runtime)* | **Self-contained** |
-
 ---
 
 ## Keyboard Shortcuts
 
-Every control lives inside a compact floating capsule & quiet perimeter HUD and responds instantly to the keyboard (automatically paused while typing in inputs):
+Every control fits cleanly into the compact bottom bar and responds to the keyboard (shortcuts pause automatically while typing in text fields):
 
 | Key | Action | Key | Action |
 | :---: | :--- | :---: | :--- |
 | `Space` | Play / Pause | `1` – `5` | `EQ`, `Music`, `Visuals`, `Sounds`, `Scenes` |
-| `M` | Mute / Unmute All | `6` – `0` | `History`, `Share`, `Keys`, `Focus`, `Sleep` |
+| `M` | Mute / Unmute All *(Right-click speaker: Output Device)* | `6` – `0` | `History`, `Share`, `Keys`, `Focus`, `Sleep` |
 | `↑` / `↓` | Volume Up / Down | `G` | Open **Plugin Manager** |
-| `N` / `P` · `←` / `→` | Next / Previous Track or Station | `H` | **Cinema Mode** (Hide / Show HUD) |
+| `N` / `P` · `←` / `→` | Next / Previous Track or Station | `H` | **Cinema Mode** (Hide / Show Controls) |
 | `V` | Cycle Visual Room | `L` | Toggle **Low-Power Mode** |
-| `F` | Toggle Fullscreen | `?` / `Esc` | Shortcuts / Close Popover or Exit Cinema |
-
----
-
-## WebAssembly Plugins
-
-Kissa's bottom dock is completely plugin-driven — all 10 built-in modules (`EQ` through `Sleep`) and every third-party WebAssembly plugin implement the same unified `LofiPlugin` trait.
-
-- Press **`G`** (or open **Plugin Manager** from the top-right `≡` menu or `•••` flyout) to hide any built-in dock buttons you don't use or install new `.wasm` / `.wat` plugins.
-- Kissa automatically installs a starter external plugin (**Tape Lab**) so you can see third-party dock buttons and live Wasm DSP in action out of the box.
-- Want to build your own? Read the **[WebAssembly Plugin ABI v1 Guide](plugins/README.md)** or inspect the readable example at [`plugins/rainy-lo-fi-warmth.wat`](plugins/rainy-lo-fi-warmth.wat).
+| `F` | Toggle Fullscreen | `?` / `Esc` | Shortcuts / Close Panel or Exit Cinema |
 
 ---
 
 ## Roadmap
 
-### Shipped
-- [x] 100% Pure-Rust native UI (`eframe` / `egui` OpenGL) & real-time audio (`cpal` + `symphonia`)
-- [x] 4 animated GPU scenes + local photo & single-buffer streaming video wallpapers
-- [x] Unified `LofiPlugin` dock architecture + dynamic `wasmi` WebAssembly plugin sandbox
-- [x] Warm Jazz Kissa UI/UX redesign (ambient perimeter HUD, compact capsule dock, live audio spectrum, snow/CRT FX, embedded fonts)
-- [x] Audio Experience Pack (ambience while paused, equal-power 1–2s crossfades, local `sounds/` ambient loops, live output device picker)
+### Already Shipped
+- [x] Fast native desktop UI & real-time audio engine with offline music & 8 ambient layers
+- [x] 4 animated rooms + local photo & looping video wallpaper support
+- [x] Warm Jazz Kissa redesign (quiet perimeter HUD, compact bottom dock, live audio spectrum, snow & CRT effects)
+- [x] Audio Experience Pack (ambience while paused, smooth crossfades, custom local sound loops, live output device switcher)
+- [x] Pure-vector Kissa app icon redesign (`assets/icons/kissa.svg`, `assets/kissa-icon.png`, Windows `.ico`, macOS `.icns`, Linux `hicolor` + `.desktop`)
+- [x] Everyday-user-first `README.md` redesign with technical documentation organized below
 
-### Design, Content & Everyday Polish
-- [ ] Redesign app icon (`assets/kissa-icon.png` + crisp OS icon bundles for Windows/macOS/Linux)
-- [ ] Rewrite & redesign `README.md` for everyday users first (plain language & clear benefits up top; developer/technical specs below)
-- [ ] Replace procedural default music with verified CC0 / CC-BY lofi tracks (compact starter pack / downloadable Music Packs + `CREDITS.md`, keeping procedural synth as an instant offline fallback)
-- [ ] Replace vector default backgrounds with high-craft illustrated `.webp` default rooms + 1-click downloadable CC0 Video Scene Packs
+### Coming Next
+
+**Music, Rooms & Everyday Polish**
+- [ ] Replace synth-only default stations with verified CC0 / CC-BY lofi tracks (compact starter pack / downloadable Music Packs + `CREDITS.md`, keeping built-in synth as instant fallback)
+- [ ] High-craft illustrated `.webp` default rooms + 1-click downloadable CC0 Video Scene Packs
 - [ ] First-run Welcome Vibe Picker (instant cozy setup on very first launch)
-- [ ] Optional automatic time-of-day room shifts (e.g., evening dusk → late-night skyline)
+- [ ] Optional automatic time-of-day room shifts (e.g., warm dusk → late-night skyline)
 
-### Audio, Library & Focus
-- [ ] Local playlists, favorites, `.m3u` support, and optional live internet radio streams (Icecast/HTTP)
-- [ ] Embedded ID3 / Vorbis cover art & track metadata for local music libraries
-- [ ] Local private Focus stats & gentle daily streak (on disk, zero accounts)
+**Library & Focus**
+- [ ] Local playlists, favorites, `.m3u` support, and optional live internet radio streams (Icecast / HTTP)
+- [ ] Embedded album art & track metadata (ID3 / Vorbis) for local music libraries
+- [ ] Local private Focus stats & gentle daily streak (stored on disk, zero accounts)
 
-### Native OS, Distribution & Plugins
-- [ ] System tray & OS media key integration (SMTC / MPRIS / MediaPlayer)
-- [ ] Pre-built cross-platform release installers (Windows, macOS, Linux) via GitHub Actions with zero-setup bundled FFmpeg for video loops
+**OS Integration, Installers & Plugins**
+- [ ] System tray icon & OS media key integration (Windows SMTC, Linux MPRIS, macOS Now Playing)
+- [ ] Pre-built cross-platform installers (Windows, macOS, Linux) via GitHub Actions with zero-setup bundled FFmpeg for video loops
 - [ ] Custom Wasm visual shader & ambient generator plugin hooks
 - [ ] *(Later)* Always-on-top compact Mini-Player mode
 
 ---
 
-## Contributing
+## For Developers & Technical Details
 
-Contributions of all kinds are welcome — bug fixes, new animated scenes, audio/DSP tweaks, cross-platform polish, and community WebAssembly plugins!
+[![Built with Rust](https://img.shields.io/badge/built%20with-100%25%20Rust-f97316?style=flat&logo=rust&logoColor=white)](https://www.rust-lang.org/)
+[![WebAssembly Plugins](https://img.shields.io/badge/plugins-WebAssembly-654FF0?style=flat&logo=webassembly&logoColor=white)](plugins/README.md)
 
-- Read **[CONTRIBUTING.md](CONTRIBUTING.md)** for setup steps, architecture overview, and PR guidelines.
-- Check **[AGENTS.md](AGENTS.md)** if you are using AI coding agents on this repo.
-- Found a bug, have an idea, or built a plugin? Open an **[Issue](https://github.com/Ash2sh/kissa-lofi/issues/new/choose)**.
-- Please note that this project adheres to our **[Code of Conduct](CODE_OF_CONDUCT.md)**.
+### Architecture & Core Stack
 
-## Credits & License
+Kissa is built as a single **100% Pure Rust (`edition = "2021"`)** desktop crate with zero Electron, zero WebView2, zero Chromium, and zero Node.js:
 
-- Visually and conceptually inspired by **[LofiCafe](https://lofi.cafe/)**, **[Melofi](https://www.melofi.app/)**, and **[LofiRadio24](https://lofiradio24.com/)**.
-- Bundles SIL Open Font License fonts (**Plus Jakarta Sans** & **JetBrains Mono** — see [`assets/fonts/OFL.txt`](assets/fonts/OFL.txt)).
-- Licensed under the **[MIT License](LICENSE)**.
+| Subsystem | Crate / Tech | Role |
+| :--- | :--- | :--- |
+| **Native UI & GPU SceneFX** | `eframe` / `egui` `0.31` (`glow` OpenGL, Wayland & X11) | Frameless-friendly glass HUD, `Painter` scenes, pre-allocated particles & CRT scanlines |
+| **Audio Output & DSP** | `cpal` `0.15` + custom stereo 5-band biquad EQ & tape LPF | Real-time lock-free 8-band `AudioMeter`, equal-power crossfades, live device hot-rebuild |
+| **Local Media Decoding** | `symphonia` `0.5` (`mp3`, `flac`, `wav`, `ogg`, `aac`, `mp4`) | Bounded streaming ring buffers (`<= 1 MB` RAM) + up to 4 looping custom ambient decoders |
+| **Video Wallpapers** | `image` `0.25` + optional `ffmpeg` / `ffprobe` pipe | Single reused `<= 960×540` RGBA frame buffer streamed into one GPU texture in place |
+| **Plugin Sandbox** | `wasmi` `0.40` + `wat` `1` | Safe WebAssembly Plugin ABI v1 runtime with starter Tape Lab DSP module |
+| **Local Storage & UX** | `dirs`, `rfd`, `walkdir`, `arboard`, `chrono`, `serde` | Persistent `config.json`, `scenes.json`, `history.json` in `dirs::data_dir()/kissa` |
 
-<div align="center">
-  <br />
-  <sub>If Kissa helps you focus or unwind, consider leaving a star on GitHub.</sub>
-</div>
+**Core design invariants:** adaptive FPS caps (`15 / 30 / 60 FPS`), minimized-window throttling, bounded ring buffers, and zero heavy per-frame or `cpal` audio-callback heap allocations.
+
+### Resource & Memory Profile
+
+Measured natively on **Windows x64** (`cargo build --release` with LTO + stripped binary):
+
+- **Idle (animated GPU canvas scene):** `102.2 MB` RAM working set *(1 process)*
+- **Active media (`854×480` H.264 video loop + local MP3 + Rain ambience + Wasm Tape Lab DSP):** `140.9 MB` RAM working set *(3 processes)*
+- **Standalone binary size:** `6.96 MB` on Windows *(zero external WebView or browser runtime required; ~`11 MB` release ELF on Linux)*
+
+<details>
+<summary><strong>Historical benchmark: earlier WebView2 prototype (v0.1) vs Pure Rust (v0.2)</strong></summary>
+
+Measured over a 23-second steady-state playback window streaming an `854×480` H.264 video wallpaper + local MP3 + Rain ambience + Wasm Tape Lab DSP:
+
+| Workload | Earlier WebView2 Prototype (`v0.1`) | Pure-Rust Native (`v0.2`) | Delta |
+| :--- | :---: | :---: | :---: |
+| **Idle (Canvas Scene — RAM Working Set)** | `409.1 MB` *(7 procs)* | **`102.2 MB`** *(1 proc)* | **-75.0%** |
+| **Video + Music + Rain (RAM Working Set)** | `519.2 MB` *(8 procs)* | **`140.9 MB`** *(3 procs)* | **-72.9%** |
+| **Video + Music + Rain (Steady Private)** | `300.4 MB` *(8 procs)* | **`166.8 MB`** *(3 procs)* | **-44.5%** |
+| **Video Decode Init Peak (Private)** | `460.9 MB` | **`167.1 MB`** | **-63.7%** |
+| **Standalone Binary Size** | `5.29 MB` *(+ ~150 MB WebView2)* | **`6.96 MB`** *(self-contained)* | **No runtime** |
+
+</details>
+
+### WebAssembly Plugins (ABI v1)
+
+Kissa's bottom dock is driven dynamically from a unified `LofiPlugin` trait: all 10 built-in modules (`EQ` through `Sleep`) and external `.wasm` / `.wat` plugins share the same registration contract.
+
+- Press **`G`** (or open **Plugin Manager** from `≡` or `•••`) to toggle dock module visibility or load `.wasm` / `.wat` files.
+- Drop any `.wasm` / `.wat` file onto the Kissa window to install and enable it live.
+- See **[`plugins/README.md`](plugins/README.md)** for the WebAssembly Plugin ABI v1 spec and inspect **[`plugins/rainy-lo-fi-warmth.wat`](plugins/rainy-lo-fi-warmth.wat)** for a working example.
+
+### Build, Test & Icon Packaging
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --all-targets
+cargo test --verbose
+cargo build --release
+```
+
+App icons are generated reproducibly from the single pure-vector source [`assets/icons/kissa.svg`](assets/icons/kissa.svg) via [`scripts/generate-icons.py`](scripts/generate-icons.py):
+- **Windows:** [`assets/icons/kissa.ico`](assets/icons/kissa.ico) embedded into the executable via [`build.rs`](build.rs) (`winresource`)
+- **macOS:** [`assets/icons/kissa.icns`](assets/icons/kissa.icns) (`icp4`–`ic10` Retina chunks up to `1024px`)
+- **Linux:** `assets/icons/hicolor/` (`16`–`512px`) + [`assets/linux/kissa.desktop`](assets/linux/kissa.desktop) (`app_id` / `StartupWMClass = "kissa"`)
+
+### Contributing, Credits & License
+
+- Read **[CONTRIBUTING.md](CONTRIBUTING.md)** and **[AGENTS.md](AGENTS.md)** before opening PRs.
+- Report bugs or suggest ideas via **[GitHub Issues](https://github.com/Ash2sh/kissa-lofi/issues/new/choose)**.
+- Community participation follows our **[Code of Conduct](CODE_OF_CONDUCT.md)**.
+- Conceptually and visually inspired by **[LofiCafe](https://lofi.cafe/)**, **[Melofi](https://www.melofi.app/)**, and **[LofiRadio24](https://lofiradio24.com/)**.
+- Bundles SIL Open Font License fonts (**Plus Jakarta Sans** & **JetBrains Mono** — [`assets/fonts/OFL.txt`](assets/fonts/OFL.txt)).
+- Released under the **[MIT License](LICENSE)**.
