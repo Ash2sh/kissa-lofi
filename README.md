@@ -126,13 +126,31 @@ Kissa's bottom dock is completely plugin-driven — all 10 built-in modules (`EQ
 
 ## Roadmap
 
+### Shipped
 - [x] 100% Pure-Rust native UI (`eframe` / `egui` OpenGL) & real-time audio (`cpal` + `symphonia`)
 - [x] 4 animated GPU scenes + local photo & single-buffer streaming video wallpapers
 - [x] Unified `LofiPlugin` dock architecture + dynamic `wasmi` WebAssembly plugin sandbox
-- [ ] Pre-built cross-platform release installers (Windows, macOS, Linux) via GitHub Actions
+- [x] Warm Jazz Kissa UI/UX redesign (ambient perimeter HUD, compact capsule dock, live audio spectrum, snow/CRT FX, embedded fonts)
+- [x] Audio Experience Pack (ambience while paused, equal-power 1–2s crossfades, local `sounds/` ambient loops, live output device picker)
+
+### Design, Content & Everyday Polish
+- [ ] Redesign app icon (`assets/kissa-icon.png` + crisp OS icon bundles for Windows/macOS/Linux)
+- [ ] Rewrite & redesign `README.md` for everyday users first (plain language & clear benefits up top; developer/technical specs below)
+- [ ] Replace procedural default music with verified CC0 / CC-BY lofi tracks (compact starter pack / downloadable Music Packs + `CREDITS.md`, keeping procedural synth as an instant offline fallback)
+- [ ] Replace vector default backgrounds with high-craft illustrated `.webp` default rooms + 1-click downloadable CC0 Video Scene Packs
+- [ ] First-run Welcome Vibe Picker (instant cozy setup on very first launch)
+- [ ] Optional automatic time-of-day room shifts (e.g., evening dusk → late-night skyline)
+
+### Audio, Library & Focus
+- [ ] Local playlists, favorites, `.m3u` support, and optional live internet radio streams (Icecast/HTTP)
 - [ ] Embedded ID3 / Vorbis cover art & track metadata for local music libraries
+- [ ] Local private Focus stats & gentle daily streak (on disk, zero accounts)
+
+### Native OS, Distribution & Plugins
 - [ ] System tray & OS media key integration (SMTC / MPRIS / MediaPlayer)
+- [ ] Pre-built cross-platform release installers (Windows, macOS, Linux) via GitHub Actions with zero-setup bundled FFmpeg for video loops
 - [ ] Custom Wasm visual shader & ambient generator plugin hooks
+- [ ] *(Later)* Always-on-top compact Mini-Player mode
 
 ---
 

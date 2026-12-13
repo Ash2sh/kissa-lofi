@@ -176,6 +176,10 @@ fn default_focus_chime() -> String {
     "bell".to_string()
 }
 
+fn default_crossfade_secs() -> f32 {
+    1.4
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppConfig {
@@ -218,6 +222,16 @@ pub struct AppConfig {
     pub compact_dock: bool,
     #[serde(default)]
     pub focus_widget_pinned: bool,
+    #[serde(default = "default_true")]
+    pub keep_ambience_when_paused: bool,
+    #[serde(default = "default_crossfade_secs")]
+    pub crossfade_secs: f32,
+    #[serde(default)]
+    pub audio_output_device: Option<String>,
+    #[serde(default)]
+    pub custom_ambience: HashMap<String, f32>,
+    #[serde(default)]
+    pub extra_sound_files: Vec<String>,
 }
 
 impl Default for AppConfig {
@@ -258,6 +272,11 @@ impl Default for AppConfig {
             idle_auto_hide: true,
             compact_dock: true,
             focus_widget_pinned: false,
+            keep_ambience_when_paused: true,
+            crossfade_secs: default_crossfade_secs(),
+            audio_output_device: None,
+            custom_ambience: HashMap::new(),
+            extra_sound_files: Vec::new(),
         }
     }
 }
@@ -686,5 +705,10 @@ mod tests {
         assert_eq!(cfg.visual_fx.snow_overlay, 0.0);
         assert_eq!(cfg.visual_fx.crt_scanlines, 0.0);
         assert!(!cfg.visual_fx.low_power_mode);
+        assert!(cfg.keep_ambience_when_paused);
+        assert!((cfg.crossfade_secs - 1.4).abs() < 1e-5);
+        assert!(cfg.audio_output_device.is_none());
+        assert!(cfg.custom_ambience.is_empty());
+        assert!(cfg.extra_sound_files.is_empty());
     }
 }

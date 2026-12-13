@@ -155,7 +155,7 @@ impl LocalStorage {
                 MediaKind::Image
             }
         });
-        let ambient_sounds = scan_roots(&sound_roots, AUDIO_EXTS, |_| MediaKind::Ambient);
+        let mut ambient_sounds = scan_roots(&sound_roots, AUDIO_EXTS, |_| MediaKind::Ambient);
 
         let mut seen: HashSet<String> = music
             .iter()
@@ -163,6 +163,30 @@ impl LocalStorage {
             .chain(ambient_sounds.iter())
             .map(|item| normalize_path_key(Path::new(&item.file_path)))
             .collect();
+
+        for raw_file in &config.extra_sound_files {
+            let p = Path::new(raw_file);
+            if !p.is_file() {
+                continue;
+            }
+            let key = normalize_path_key(p);
+            if seen.contains(&key) {
+                continue;
+            }
+            let Some(ext) = p
+                .extension()
+                .and_then(|e| e.to_str())
+                .map(|s| s.to_ascii_lowercase())
+            else {
+                continue;
+            };
+            if AUDIO_EXTS.contains(&ext.as_str()) {
+                if let Some(item) = build_media_item(p, MediaKind::Ambient, &ext) {
+                    seen.insert(key);
+                    ambient_sounds.push(item);
+                }
+            }
+        }
 
         for raw_file in &config.extra_files {
             let p = Path::new(raw_file);
@@ -200,6 +224,7 @@ impl LocalStorage {
 
         music.sort_by_key(|a| a.title.to_lowercase());
         visuals.sort_by_key(|a| a.title.to_lowercase());
+        ambient_sounds.sort_by_key(|a| a.title.to_lowercase());
 
         LibrarySnapshot {
             music,
@@ -504,6 +529,36 @@ mod tests {
         assert_eq!(snap.music.len(), 1);
         assert_eq!(snap.visuals.len(), 1);
         assert_eq!(snap.visuals[0].kind, MediaKind::Video);
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn scans_local_sounds_dir_and_extra_sound_files() {
+        let base =
+            std::env::temp_dir().join(format!("kissa_sounds_scan_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let storage = LocalStorage::new(base.clone()).unwrap();
+        let mut cfg = storage.load_config();
+
+        let dir_sound = storage.sounds_dir.join("bamboo-rain.ogg");
+        fs::write(&dir_sound, b"fake-ogg").unwrap();
+
+        let extra_dir = base.join("outside");
+        fs::create_dir_all(&extra_dir).unwrap();
+        let extra_sound = extra_dir.join("coffee-shop.wav");
+        fs::write(&extra_sound, b"fake-wav").unwrap();
+        cfg.extra_sound_files
+            .push(extra_sound.to_string_lossy().to_string());
+
+        let snap = storage.scan_library(&cfg);
+        assert_eq!(snap.ambient_sounds.len(), 2);
+        assert!(snap
+            .ambient_sounds
+            .iter()
+            .all(|s| s.kind == MediaKind::Ambient));
+        assert_eq!(snap.ambient_sounds[0].title, "bamboo-rain");
+        assert_eq!(snap.ambient_sounds[1].title, "coffee-shop");
 
         let _ = fs::remove_dir_all(&base);
     }

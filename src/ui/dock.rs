@@ -42,6 +42,7 @@ pub struct DockEvents {
     pub clicked_module: Option<DockModuleSpec>,
     pub toggle_more_tray: bool,
     pub open_plugin_manager: bool,
+    pub open_audio_menu: bool,
 }
 
 pub fn show_dock(ctx: &egui::Context, state: &DockViewState<'_>) -> DockEvents {
@@ -282,8 +283,13 @@ pub fn show_dock(ctx: &egui::Context, state: &DockViewState<'_>) -> DockEvents {
                             TEXT_SECONDARY
                         };
                         paint_speaker(ui.painter(), mute_rect, is_muted, mute_fg);
-                        if mute_resp.on_hover_text("Mute All (M)").clicked() {
+                        let mute_resp =
+                            mute_resp.on_hover_text("Mute All (M) · Right-click for Output Device");
+                        if mute_resp.clicked() {
                             events.toggle_mute = true;
+                        }
+                        if mute_resp.secondary_clicked() {
+                            events.open_audio_menu = true;
                         }
 
                         let mut vol = state.volume;

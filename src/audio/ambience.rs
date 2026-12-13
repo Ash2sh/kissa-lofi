@@ -4,6 +4,7 @@ use std::f32::consts::TAU;
 pub struct AmbientMixer {
     sample_rate: f32,
     levels: [f32; 8], // rain, vinyl, fireplace, thunder, wind, cafe, forest, ocean
+    target_levels: [f32; 8],
     rng: u32,
     pink: [f32; 3],
     brown: f32,
@@ -25,6 +26,7 @@ impl AmbientMixer {
         Self {
             sample_rate,
             levels: [0.0; 8],
+            target_levels: [0.0; 8],
             rng: 0x9E37_79B9,
             pink: [0.0; 3],
             brown: 0.0,
@@ -54,12 +56,12 @@ impl AmbientMixer {
             "ocean",
         ];
         for (i, k) in keys.iter().enumerate() {
-            self.levels[i] = map.get(*k).copied().unwrap_or(0.0).clamp(0.0, 1.0);
+            self.target_levels[i] = map.get(*k).copied().unwrap_or(0.0).clamp(0.0, 1.0);
         }
     }
 
     pub fn any_active(&self) -> bool {
-        self.levels.iter().any(|&v| v > 0.005)
+        self.levels.iter().any(|&v| v > 0.002) || self.target_levels.iter().any(|&v| v > 0.002)
     }
 
     #[inline]
@@ -79,6 +81,10 @@ impl AmbientMixer {
         }
 
         let dt = 1.0 / self.sample_rate;
+        let glide = (dt / 0.25).min(1.0);
+        for (cur, target) in self.levels.iter_mut().zip(self.target_levels.iter()) {
+            *cur += (*target - *cur) * glide;
+        }
         let w = self.white();
         let w2 = self.white();
 
@@ -181,5 +187,28 @@ impl AmbientMixer {
         }
 
         (l * 0.75, r * 0.75)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ambient_levels_glide_smoothly_without_jumps() {
+        let mut mixer = AmbientMixer::new(48_000.0);
+        let mut map = HashMap::new();
+        map.insert("rain".to_string(), 0.8);
+        mixer.set_map(&map);
+        assert!(mixer.any_active());
+
+        let _ = mixer.next_sample();
+        let after_one = mixer.levels[0];
+        assert!(after_one > 0.0 && after_one < 0.01);
+
+        for _ in 0..48_000 {
+            let _ = mixer.next_sample();
+        }
+        assert!(mixer.levels[0] > 0.78 && mixer.levels[0] <= 0.801);
     }
 }

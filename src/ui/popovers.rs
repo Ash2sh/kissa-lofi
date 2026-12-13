@@ -1047,9 +1047,20 @@ fn fx_slider_row(
 
 // --- 4. Sounds ---
 fn render_sounds(ui: &mut Ui, app: &mut KissaApp) {
+    let any_active = app.config.ambience.values().any(|&v| v > 0.01)
+        || app.config.custom_ambience.values().any(|&v| v > 0.01);
+
     ui.horizontal(|ui| {
-        section_label(ui, "Quick Mix Presets");
-        if app.config.ambience.values().any(|&v| v > 0.01) {
+        let mut keep = app.config.keep_ambience_when_paused;
+        if pill_toggle(ui, &mut keep).changed() {
+            app.set_keep_ambience_when_paused(keep);
+        }
+        ui.label(body(
+            "Keep playing when music is paused",
+            11.5,
+            TEXT_PRIMARY,
+        ));
+        if any_active {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if action_btn(ui, "Clear All", false).clicked() {
                     app.clear_ambience();
@@ -1057,6 +1068,9 @@ fn render_sounds(ui: &mut Ui, app: &mut KissaApp) {
             });
         }
     });
+    ui.add_space(6.0);
+
+    section_label(ui, "Quick Mix Presets");
     ui.add_space(4.0);
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 5.0;
@@ -1093,6 +1107,112 @@ fn render_sounds(ui: &mut Ui, app: &mut KissaApp) {
         section_label(ui, "All Room Textures");
         ui.add_space(4.0);
         render_ambient_grid(ui, app, &other_channels);
+    }
+
+    ui.add_space(8.0);
+    ui.horizontal(|ui| {
+        section_label(
+            ui,
+            &format!("Local Ambient Loops ({})", app.library.ambient_sounds.len()),
+        );
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if action_btn(ui, "Rescan", false).clicked() {
+                app.rescan_library();
+            }
+            if action_btn(ui, "+ Folder", false).clicked() {
+                app.pick_and_add_directory("sounds");
+            }
+            if action_btn(ui, "+ Files", true).clicked() {
+                app.pick_local_files("sounds");
+            }
+        });
+    });
+    ui.add_space(4.0);
+
+    let local_sounds = app.library.ambient_sounds.clone();
+    if local_sounds.is_empty() {
+        card_frame(false).show(ui, |ui| {
+            ui.label(body(
+                "Drop .mp3 / .wav / .ogg / .flac loops into your sounds folder or click + Files to layer custom ambiences.",
+                11.0,
+                TEXT_SECONDARY,
+            ));
+        });
+    } else {
+        for chunk in local_sounds.chunks(2) {
+            ui.columns(2, |cols| {
+                for (i, item) in chunk.iter().enumerate() {
+                    let mut level = app
+                        .config
+                        .custom_ambience
+                        .get(&item.id)
+                        .copied()
+                        .unwrap_or(0.0);
+                    let active = level > 0.01;
+                    card_frame(active).show(&mut cols[i], |ui| {
+                        ui.horizontal(|ui| {
+                            let (ir, _) = ui.allocate_exact_size(Vec2::splat(18.0), Sense::hover());
+                            paint_ambient_icon(
+                                ui.painter(),
+                                ir.center(),
+                                "vinyl",
+                                if active {
+                                    ACCENT_AMBER_LIGHT
+                                } else {
+                                    TEXT_SECONDARY
+                                },
+                            );
+                            ui.vertical(|ui| {
+                                ui.spacing_mut().item_spacing.y = 0.0;
+                                ui.set_max_width(105.0);
+                                ui.add(
+                                    egui::Label::new(semibold(&item.title, 11.8, TEXT_PRIMARY))
+                                        .truncate(),
+                                );
+                                ui.label(body(
+                                    format!("{} · .{}", item.subtitle, item.extension),
+                                    10.0,
+                                    TEXT_SECONDARY,
+                                ));
+                            });
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                let txt = if active {
+                                    format!("{}%", (level * 100.0).round() as i32)
+                                } else {
+                                    "Off".to_string()
+                                };
+                                let pill = egui::Button::new(mono(
+                                    txt,
+                                    10.5,
+                                    if active {
+                                        ACCENT_AMBER_LIGHT
+                                    } else {
+                                        TEXT_MUTED
+                                    },
+                                ))
+                                .fill(if active {
+                                    ACCENT_AMBER_BG
+                                } else {
+                                    GLASS_CARD_HOVER
+                                })
+                                .corner_radius(CornerRadius::same(6));
+                                if ui.add(pill).clicked() {
+                                    app.set_custom_ambience_level(
+                                        item,
+                                        if active { 0.0 } else { 0.45 },
+                                    );
+                                }
+                            });
+                        });
+                        ui.add_space(4.0);
+                        if sleek_slider(ui, &mut level, 0.0..=1.0, ui.available_width()).changed() {
+                            app.set_custom_ambience_level(item, level);
+                        }
+                    });
+                }
+            });
+            ui.add_space(5.0);
+        }
     }
 }
 

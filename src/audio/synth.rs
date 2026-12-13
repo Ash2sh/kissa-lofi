@@ -27,6 +27,7 @@ struct BellVoice {
     amp: f32,
 }
 
+#[derive(Clone)]
 pub struct LofiSynth {
     sample_rate: f32,
     station_idx: usize,

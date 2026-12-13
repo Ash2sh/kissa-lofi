@@ -70,6 +70,8 @@ pub struct KissaApp {
     pub fullscreen: bool,
     pub menu_open: bool,
     pub more_tray_open: bool,
+    pub device_picker_open: bool,
+    pub audio_devices: Vec<String>,
 
     // UI transient inputs & sub-tabs
     pub music_tab: usize,
@@ -125,13 +127,24 @@ impl KissaApp {
         plugin_mgr.reload(&plugin_dirs);
         let plugin_snap = plugin_mgr.snapshot();
 
-        let mut audio = AudioEngine::new();
+        let mut audio = AudioEngine::new(config.audio_output_device.as_deref());
         audio.set_volume(config.volume);
         audio.set_muted(config.muted);
         audio.set_eq(config.eq_bands);
         audio.set_eq_enabled(config.eq_enabled);
         audio.set_tape_cutoff(config.tape_cutoff_hz);
         audio.set_ambience(&config.ambience);
+        audio.set_keep_ambience_when_paused(config.keep_ambience_when_paused);
+        audio.set_crossfade_secs(config.crossfade_secs);
+        for item in &library.ambient_sounds {
+            if let Some(&lvl) = config.custom_ambience.get(&item.id) {
+                if lvl > 0.01 {
+                    let _ =
+                        audio.set_custom_ambience(&item.id, PathBuf::from(&item.file_path), lvl);
+                }
+            }
+        }
+        let audio_devices = AudioEngine::list_output_devices();
 
         // Prepare initial audio source
         if config.audio_source.kind == "local" {
@@ -167,6 +180,8 @@ impl KissaApp {
             fullscreen: false,
             menu_open: false,
             more_tray_open: false,
+            device_picker_open: false,
+            audio_devices,
             music_tab: 0,
             visuals_tab: 0,
             plugin_mgr_tab: 0,
@@ -212,6 +227,7 @@ impl KissaApp {
         self.active_plugin_panel = None;
         self.menu_open = false;
         self.more_tray_open = false;
+        self.device_picker_open = false;
     }
 
     pub fn toggle_hud(&mut self) {
@@ -577,8 +593,55 @@ impl KissaApp {
 
     pub fn clear_ambience(&mut self) {
         self.config.ambience.clear();
+        self.config.custom_ambience.clear();
         self.audio.set_ambience(&self.config.ambience);
+        self.audio.clear_custom_ambience();
         self.save_config();
+    }
+
+    pub fn set_keep_ambience_when_paused(&mut self, keep: bool) {
+        self.config.keep_ambience_when_paused = keep;
+        self.audio.set_keep_ambience_when_paused(keep);
+        self.save_config();
+    }
+
+    pub fn set_crossfade_secs(&mut self, secs: f32) {
+        self.config.crossfade_secs = secs.clamp(0.0, 3.0);
+        self.audio.set_crossfade_secs(self.config.crossfade_secs);
+        self.save_config();
+    }
+
+    pub fn set_custom_ambience_level(&mut self, item: &MediaItem, level: f32) {
+        let clamped = level.clamp(0.0, 1.0);
+        match self
+            .audio
+            .set_custom_ambience(&item.id, PathBuf::from(&item.file_path), clamped)
+        {
+            Ok(()) => {
+                if clamped <= 0.005 {
+                    self.config.custom_ambience.remove(&item.id);
+                } else {
+                    self.config.custom_ambience.insert(item.id.clone(), clamped);
+                }
+                self.save_config();
+            }
+            Err(e) => self.toast(e),
+        }
+    }
+
+    pub fn refresh_audio_devices(&mut self) {
+        self.audio_devices = AudioEngine::list_output_devices();
+    }
+
+    pub fn select_audio_device(&mut self, device: Option<String>) {
+        match self.audio.set_output_device(device.as_deref()) {
+            Ok(label) => {
+                self.config.audio_output_device = device;
+                self.save_config();
+                self.toast(format!("Audio output: {label}"));
+            }
+            Err(e) => self.toast(e),
+        }
     }
 
     pub fn apply_ambient_mix_preset(&mut self, name: &str, channels: &[(&str, f32)]) {
@@ -740,8 +803,43 @@ impl KissaApp {
             dlg.add_filter("Audio", &["mp3", "flac", "wav", "ogg", "m4a", "aac"])
         };
         if let Some(files) = dlg.pick_files() {
-            for p in files {
-                self.register_dropped_or_picked_path(&p);
+            if category == "sounds" {
+                let mut added_ids = Vec::new();
+                for path in files {
+                    let Some((kind, ext)) = classify_media_path(&path) else {
+                        self.toast("Unsupported sound file type");
+                        continue;
+                    };
+                    if kind != MediaKind::Audio {
+                        continue;
+                    }
+                    let abs = fs::canonicalize(&path).unwrap_or_else(|_| path.to_path_buf());
+                    let abs_str = strip_windows_verbatim_prefix(&abs.to_string_lossy());
+                    if !self
+                        .config
+                        .extra_sound_files
+                        .iter()
+                        .any(|f| f.eq_ignore_ascii_case(&abs_str))
+                    {
+                        self.config.extra_sound_files.push(abs_str.clone());
+                    }
+                    if let Some(item) = crate::storage::build_media_item(
+                        Path::new(&abs_str),
+                        MediaKind::Ambient,
+                        &ext,
+                    ) {
+                        added_ids.push(item);
+                    }
+                }
+                self.save_config();
+                self.library = self.storage.scan_library(&self.config);
+                for item in added_ids {
+                    self.set_custom_ambience_level(&item, 0.45);
+                }
+            } else {
+                for p in files {
+                    self.register_dropped_or_picked_path(&p);
+                }
             }
         }
     }
@@ -786,9 +884,10 @@ impl KissaApp {
     pub fn rescan_library(&mut self) {
         self.library = self.storage.scan_library(&self.config);
         self.toast(format!(
-            "Indexed {} tracks & {} visuals",
+            "Indexed {} tracks, {} visuals & {} sounds",
             self.library.music.len(),
-            self.library.visuals.len()
+            self.library.visuals.len(),
+            self.library.ambient_sounds.len()
         ));
     }
 
@@ -1039,14 +1138,26 @@ impl KissaApp {
         } else {
             "EQ Off".to_string()
         };
-        let active_amb: Vec<&str> = AMBIENT_CHANNELS
+        let mut active_amb: Vec<String> = AMBIENT_CHANNELS
             .iter()
             .filter(|c| self.config.ambience.get(c.id).copied().unwrap_or(0.0) > 0.01)
-            .map(|c| c.name)
+            .map(|c| c.name.to_string())
             .collect();
+        for item in &self.library.ambient_sounds {
+            if self
+                .config
+                .custom_ambience
+                .get(&item.id)
+                .copied()
+                .unwrap_or(0.0)
+                > 0.01
+            {
+                active_amb.push(item.title.clone());
+            }
+        }
         let amb = match active_amb.len() {
             0 => "No ambience".to_string(),
-            1 => active_amb[0].to_string(),
+            1 => active_amb[0].clone(),
             2 => format!("{}, {}", active_amb[0], active_amb[1]),
             n => format!("{} +{}", active_amb[0], n - 1),
         };
@@ -1180,6 +1291,8 @@ impl KissaApp {
     }
 
     fn tick_timers(&mut self) {
+        self.audio.poll_cleanup();
+
         if self.audio.local_finished() {
             if self.config.repeat_mode == "one" {
                 self.audio.seek_local(0.0);
@@ -1226,8 +1339,7 @@ impl KissaApp {
             }
             if self.sleep_remaining_sec == 0 {
                 self.sleep_running = false;
-                self.audio.set_playing(false);
-                self.audio.set_sleep_fade(1.0);
+                self.audio.sleep_stop();
                 self.toast("Sleep timer finished — playback paused");
             }
         }
@@ -1319,7 +1431,13 @@ impl eframe::App for KissaApp {
                 Some(ActivePanel::ExternalPlugin { module_id, .. }) => Some(module_id.as_str()),
                 _ => None,
             };
-            let active_sounds_count = self.config.ambience.values().filter(|&&v| v > 0.01).count();
+            let active_sounds_count = self.config.ambience.values().filter(|&&v| v > 0.01).count()
+                + self
+                    .config
+                    .custom_ambience
+                    .values()
+                    .filter(|&&v| v > 0.01)
+                    .count();
             let local_progress = if self.config.audio_source.kind == "local" {
                 Some(self.audio.local_progress())
             } else {
@@ -1384,6 +1502,12 @@ impl eframe::App for KissaApp {
             }
             if dock_events.open_plugin_manager {
                 self.toggle_plugin_manager();
+            }
+            if dock_events.open_audio_menu {
+                self.menu_open = true;
+                self.more_tray_open = false;
+                self.device_picker_open = true;
+                self.refresh_audio_devices();
             }
         } else {
             egui::Area::new(egui::Id::new("kissa_restore_hud"))

@@ -15,7 +15,7 @@ use crate::ui::{ActivePanel, KissaApp};
 use chrono::Local;
 use egui::{
     Align, Align2, Color32, CornerRadius, Frame, Layout, Margin, Order, Pos2, Rect, RichText,
-    Sense, Stroke, Ui, Vec2, ViewportCommand,
+    ScrollArea, Sense, Stroke, Ui, Vec2, ViewportCommand,
 };
 
 pub fn show_top_hud(ctx: &egui::Context, app: &mut KissaApp) {
@@ -210,7 +210,7 @@ fn show_overflow_menu(ctx: &egui::Context, app: &mut KissaApp) {
         .order(Order::Foreground)
         .show(ctx, |ui| {
             let resp = elevated_glass_frame(14, Margin::same(12)).show(ui, |ui| {
-                ui.set_width(236.0);
+                ui.set_width(248.0);
                 ui.spacing_mut().item_spacing.y = 6.0;
 
                 // Plugin Manager entry (keeps Core Invariant #4 separate from Scenes)
@@ -266,8 +266,102 @@ fn show_overflow_menu(ctx: &egui::Context, app: &mut KissaApp) {
                 changed |= menu_toggle_row(ui, "Audio Visualizer", &mut app.config.show_visualizer);
                 changed |=
                     menu_toggle_row(ui, "Compact Capsule Dock", &mut app.config.compact_dock);
+                let mut xfade_on = app.config.crossfade_secs > 0.05;
+                if menu_toggle_row(ui, "Smooth Crossfade", &mut xfade_on) {
+                    app.set_crossfade_secs(if xfade_on { 1.4 } else { 0.0 });
+                }
                 if changed {
                     app.save_config();
+                }
+
+                ui.separator();
+                let dev_hdr = ui
+                    .horizontal(|ui| {
+                        ui.label(body("Audio Output", 12.0, TEXT_PRIMARY));
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            let cur_label = if app.config.audio_output_device.is_none() {
+                                "Auto"
+                            } else {
+                                app.audio.active_device_label()
+                            };
+                            ui.add(
+                                egui::Label::new(mono(cur_label, 10.2, ACCENT_AMBER_LIGHT))
+                                    .truncate(),
+                            );
+                        });
+                    })
+                    .response
+                    .interact(Sense::click())
+                    .on_hover_text("Click to choose audio output device");
+                if dev_hdr.clicked() {
+                    app.device_picker_open = !app.device_picker_open;
+                    if app.device_picker_open {
+                        app.refresh_audio_devices();
+                    }
+                }
+
+                if app.device_picker_open {
+                    Frame::new()
+                        .fill(GLASS_CARD)
+                        .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+                        .corner_radius(CornerRadius::same(9))
+                        .inner_margin(Margin::same(6))
+                        .show(ui, |ui| {
+                            ScrollArea::vertical().max_height(130.0).show(ui, |ui| {
+                                let is_auto = app.config.audio_output_device.is_none();
+                                let auto_btn = egui::Button::new(if is_auto {
+                                    semibold("System Default", 11.2, ACCENT_AMBER_LIGHT)
+                                } else {
+                                    body("System Default", 11.2, TEXT_SECONDARY)
+                                })
+                                .fill(if is_auto {
+                                    ACCENT_AMBER_BG
+                                } else {
+                                    Color32::TRANSPARENT
+                                })
+                                .corner_radius(CornerRadius::same(6));
+                                if ui
+                                    .add_sized([ui.available_width(), 22.0], auto_btn)
+                                    .clicked()
+                                    && !is_auto
+                                {
+                                    app.select_audio_device(None);
+                                }
+
+                                let devices = app.audio_devices.clone();
+                                for dev in devices {
+                                    let selected = app.config.audio_output_device.as_deref()
+                                        == Some(dev.as_str());
+                                    let btn = egui::Button::new(if selected {
+                                        semibold(&dev, 11.2, ACCENT_AMBER_LIGHT)
+                                    } else {
+                                        body(&dev, 11.2, TEXT_SECONDARY)
+                                    })
+                                    .fill(if selected {
+                                        ACCENT_AMBER_BG
+                                    } else {
+                                        Color32::TRANSPARENT
+                                    })
+                                    .corner_radius(CornerRadius::same(6));
+                                    if ui.add_sized([ui.available_width(), 22.0], btn).clicked()
+                                        && !selected
+                                    {
+                                        app.select_audio_device(Some(dev));
+                                    }
+                                }
+                            });
+                            ui.add_space(4.0);
+                            if ui
+                                .add(
+                                    egui::Button::new(body("Refresh Devices", 10.8, TEXT_MUTED))
+                                        .fill(GLASS_CARD_HOVER)
+                                        .corner_radius(CornerRadius::same(6)),
+                                )
+                                .clicked()
+                            {
+                                app.refresh_audio_devices();
+                            }
+                        });
                 }
 
                 ui.separator();
