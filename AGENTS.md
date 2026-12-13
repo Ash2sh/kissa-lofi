@@ -20,11 +20,11 @@ Instructions and architectural invariants for AI coding agents and contributors 
 ## Repository Map
 
 ```text
-├── IDEA.md                     # Original product vision & architecture spec
 ├── AGENTS.md                   # Agent & contributor guide (this file)
 ├── README.md                   # User-facing documentation
-├── Cargo.toml                  # Single pure-Rust crate (eframe/egui glow, cpal, symphonia, wasmi, image, rfd)
+├── Cargo.toml                  # Single pure-Rust crate (eframe/egui glow, cpal, symphonia, wasmi, image, rfd, chrono)
 ├── assets/
+│   ├── fonts/                  # Embedded SIL OFL static fonts (Plus Jakarta Sans & JetBrains Mono)
 │   ├── kissa-icon.png          # Embedded window & README app icon
 │   └── preview.png             # App preview screenshot
 ├── plugins/
@@ -32,24 +32,28 @@ Instructions and architectural invariants for AI coding agents and contributors 
 │   └── rainy-lo-fi-warmth.wat  # Example community WebAssembly Text (.wat) plugin
 └── src/
     ├── main.rs                 # Native eframe/egui entrypoint, embedded window icon, CLI flags
-    ├── models.rs               # Serde camelCase state models, stations, ambience defs, plugin UI contracts
+    ├── models.rs               # Serde camelCase state models, DockTier, stations, ambience mixes & presets, plugin contracts
     ├── storage.rs              # Local directory management, JSON persistence, WalkDir scanner, curated scenes
     ├── video.rs                # Photo decoder (image) & single-buffer streaming ffmpeg local video renderer
     ├── audio/
-    │   ├── mod.rs              # Real-time cpal audio output engine (synth + local + EQ + ambience + sleep fade)
-    │   ├── dsp.rs              # Stereo 5-band parametric biquad EQ + warm tape low-pass + soft limiter
-    │   ├── synth.rs            # Pure-Rust procedural lofi synth (4 stations + focus chime)
+    │   ├── mod.rs              # Real-time cpal engine + lock-free 8-band AudioMeter + sleep fade
+    │   ├── dsp.rs              # Stereo 5-band parametric biquad EQ (with bypass) + warm tape low-pass + curve plotter
+    │   ├── synth.rs            # Pure-Rust procedural lofi synth (4 stations + 3 focus chimes)
     │   ├── ambience.rs         # 8-layer procedural ambient soundscape mixer
     │   └── decoder.rs          # Streaming symphonia local audio decoder with bounded ring buffer & seek
     ├── plugins/
     │   ├── mod.rs              # LofiPlugin trait, PluginEvent, PluginManager registry
-    │   ├── builtin.rs          # All 10 built-in dock module plugins (EQ..Sleep) implementing LofiPlugin
+    │   ├── builtin.rs          # All 10 built-in dock module plugins (EQ..Sleep) with Primary/Secondary DockTier
     │   └── wasm_runtime.rs     # wasmi-based WasmPlugin loader, dock UI builder & starter .wasm generator
     └── ui/
-        ├── mod.rs              # KissaApp (eframe::App), keyboard shortcuts, drag-and-drop, timers, HUD
-        ├── scenes.rs           # Native GPU egui::Painter scenes (4 animated scenes) + media cover & FX overlays
-        ├── dock.rs             # Floating dark frosted-glass bottom dock matching LofiCafe aesthetic
-        └── popovers.rs         # Floating popovers for all 10 modules, Plugin Manager (G) & Wasm plugin panels
+        ├── mod.rs              # KissaApp (eframe::App), idle auto-fade, shortcuts, drag-and-drop, timers
+        ├── theme.rs            # Warm Jazz Kissa palette tokens, embedded fonts, glass frames
+        ├── icons.rs            # Pure egui::Painter geometric vector icons (transport, dock, ambient channels)
+        ├── widgets.rs          # Custom controls (volume+EQ spectrum slider, pill toggles, timer rings, kbd badges)
+        ├── hud.rs              # Top-left clock/room cycler/timer badges, top-right utility menu, Now Playing & Focus mini-widget
+        ├── scenes.rs           # Native GPU egui::Painter scenes + rain/snow/CRT/vignette & Low-Power bypass
+        ├── dock.rs             # Compact floating capsule dock, local scrub hairline & ••• secondary flyout
+        └── popovers.rs         # Compact cross-navigated popovers for all 10 modules, Plugin Manager (G) & Wasm panels
 ```
 
 ---

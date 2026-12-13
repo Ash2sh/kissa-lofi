@@ -141,6 +141,7 @@ impl StereoBiquad {
 
 pub struct EqChain {
     sample_rate: f32,
+    enabled: bool,
     bands: [StereoBiquad; 5],
     tape_lp: StereoBiquad,
 }
@@ -149,12 +150,17 @@ impl EqChain {
     pub fn new(sample_rate: f32) -> Self {
         let mut chain = Self {
             sample_rate,
+            enabled: true,
             bands: [StereoBiquad::default(); 5],
             tape_lp: StereoBiquad::default(),
         };
         chain.set_eq([0.0; 5]);
         chain.set_tape_cutoff(18500.0);
         chain
+    }
+
+    pub fn set_enabled(&mut self, enabled: bool) {
+        self.enabled = enabled;
     }
 
     pub fn set_eq(&mut self, gains_db: [f32; 5]) {
@@ -171,11 +177,73 @@ impl EqChain {
 
     #[inline]
     pub fn process(&mut self, mut l: f32, mut r: f32) -> (f32, f32) {
-        for band in &mut self.bands {
-            (l, r) = band.process(l, r);
+        if self.enabled {
+            for band in &mut self.bands {
+                (l, r) = band.process(l, r);
+            }
+            (l, r) = self.tape_lp.process(l, r);
         }
-        (l, r) = self.tape_lp.process(l, r);
         // Gentle analog tape soft-clipper
         ((l * 1.05).tanh() * 0.95, (r * 1.05).tanh() * 0.95)
+    }
+}
+
+/// Computes an approximate dB magnitude curve across log-spaced frequencies for UI plotting.
+pub fn approx_band_curve(
+    bands: [f32; 5],
+    tape_cutoff_hz: f32,
+    enabled: bool,
+    samples: usize,
+) -> Vec<f32> {
+    let n = samples.max(2);
+    if !enabled {
+        return vec![0.0; n];
+    }
+    let f_min = 35.0_f32.ln();
+    let f_max = 18000.0_f32.ln();
+    let mut out = Vec::with_capacity(n);
+    for i in 0..n {
+        let t = i as f32 / (n - 1) as f32;
+        let freq = (f_min + t * (f_max - f_min)).exp();
+        let log_f = freq.ln();
+        let mut db = 0.0_f32;
+        for (idx, &center) in EQ_BAND_FREQS.iter().enumerate() {
+            let d = log_f - center.ln();
+            let sigma = if idx == 0 || idx == 4 { 0.85 } else { 0.58 };
+            let influence = if (idx == 0 && freq < center) || (idx == 4 && freq > center) {
+                1.0
+            } else {
+                (-0.5 * (d / sigma).powi(2)).exp()
+            };
+            db += bands[idx] * influence;
+        }
+        if tape_cutoff_hz < 17500.0 && freq > tape_cutoff_hz * 0.65 {
+            let ratio = (freq / tape_cutoff_hz.max(400.0)).max(0.01);
+            let lp_db = -10.0 * (1.0 + ratio.powi(4)).log10();
+            db += lp_db.max(-14.0);
+        }
+        out.push(db.clamp(-12.5, 12.5));
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn eq_bypass_passes_signal_and_curve_is_finite() {
+        let mut eq = EqChain::new(48_000.0);
+        eq.set_eq([-12.0, -12.0, -12.0, -12.0, -12.0]);
+        eq.set_tape_cutoff(1600.0);
+        eq.set_enabled(false);
+        let (l, r) = eq.process(0.4, 0.4);
+        assert!(l > 0.35 && r > 0.35);
+
+        let curve = approx_band_curve([3.0, 2.0, 0.0, -2.0, -4.0], 6800.0, true, 32);
+        assert_eq!(curve.len(), 32);
+        assert!(curve.iter().all(|v| v.is_finite()));
+        let flat = approx_band_curve([3.0, 2.0, 0.0, -2.0, -4.0], 6800.0, false, 16);
+        assert!(flat.iter().all(|&v| v == 0.0));
     }
 }

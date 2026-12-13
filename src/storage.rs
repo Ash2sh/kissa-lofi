@@ -402,6 +402,7 @@ pub fn default_builtin_scenes() -> Vec<ScenePreset> {
                 warm_tint: 0.14,
                 fps_cap: 30,
                 pause_when_hidden: true,
+                ..VisualFxSettings::default()
             },
             eq_preset_id: "warm-lofi".to_string(),
             eq_bands: [3.0, 2.0, -0.5, -2.0, -3.5],
@@ -434,6 +435,7 @@ pub fn default_builtin_scenes() -> Vec<ScenePreset> {
                 warm_tint: 0.0,
                 fps_cap: 30,
                 pause_when_hidden: true,
+                ..VisualFxSettings::default()
             },
             eq_preset_id: "late-night".to_string(),
             eq_bands: [4.0, 1.5, -1.5, -3.0, -4.5],
@@ -466,6 +468,7 @@ pub fn default_builtin_scenes() -> Vec<ScenePreset> {
                 warm_tint: 0.25,
                 fps_cap: 30,
                 pause_when_hidden: true,
+                ..VisualFxSettings::default()
             },
             eq_preset_id: "radio-vinyl".to_string(),
             eq_bands: [-2.0, 2.5, 3.0, -1.0, -5.0],

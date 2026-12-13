@@ -51,6 +51,15 @@ struct Raindrop {
     width: f32,
 }
 
+struct Snowflake {
+    x: f32,
+    y: f32,
+    radius: f32,
+    speed: f32,
+    sway_phase: f32,
+    alpha: f32,
+}
+
 struct Star {
     x: f32,
     y: f32,
@@ -71,6 +80,7 @@ struct CityWindow {
 
 pub struct SceneRenderer {
     raindrops: Vec<Raindrop>,
+    snowflakes: Vec<Snowflake>,
     stars: Vec<Star>,
     windows: Vec<CityWindow>,
     elapsed: f32,
@@ -96,6 +106,20 @@ impl SceneRenderer {
                     speed: 0.55 + d * 0.9,
                     alpha: 0.11 + d * 0.27,
                     width: 0.8 + d * 0.9,
+                }
+            })
+            .collect();
+
+        let snowflakes = (0..90)
+            .map(|_| {
+                let d = next_f();
+                Snowflake {
+                    x: next_f(),
+                    y: next_f(),
+                    radius: 1.2 + d * 2.4,
+                    speed: 0.04 + d * 0.075,
+                    sway_phase: next_f() * std::f32::consts::TAU,
+                    alpha: 0.22 + d * 0.45,
                 }
             })
             .collect();
@@ -136,6 +160,7 @@ impl SceneRenderer {
 
         Self {
             raindrops,
+            snowflakes,
             stars,
             windows,
             elapsed: 0.0,
@@ -152,6 +177,11 @@ impl SceneRenderer {
         media: &BackgroundMedia,
     ) {
         self.elapsed += dt;
+        let active_rain = if fx.low_power_mode {
+            0.0
+        } else {
+            fx.rain_overlay
+        };
 
         if source.kind != "canvas" {
             if let Some(tex) = media.texture() {
@@ -159,26 +189,22 @@ impl SceneRenderer {
             } else {
                 painter.rect_filled(rect, 0.0, Color32::from_rgb(9, 11, 18));
             }
-            if fx.rain_overlay > 0.01 {
-                self.paint_rain(
-                    painter,
-                    rect,
-                    dt,
-                    fx.rain_overlay,
-                    rect.left(),
-                    rect.right(),
-                );
+            if active_rain > 0.01 {
+                self.paint_rain(painter, rect, dt, active_rain, rect.left(), rect.right());
             }
         } else {
             match source.id.as_str() {
-                "neon-rain-skyline" => self.paint_neon_skyline(painter, rect, dt, fx.rain_overlay),
-                "midnight-starlight" => self.paint_starlight(painter, rect, dt, fx.rain_overlay),
+                "neon-rain-skyline" => self.paint_neon_skyline(painter, rect, dt, active_rain),
+                "midnight-starlight" => self.paint_starlight(painter, rect, dt, active_rain),
                 "warm-study-dusk" => self.paint_warm_dusk(painter, rect),
-                _ => self.paint_rainy_window_cat(painter, rect, dt, fx.rain_overlay),
+                _ => self.paint_rainy_window_cat(painter, rect, dt, active_rain),
             }
         }
 
         // Post FX overlays (zero allocations)
+        if !fx.low_power_mode && fx.snow_overlay > 0.01 {
+            self.paint_snow(painter, rect, dt, fx.snow_overlay);
+        }
         if fx.warm_tint > 0.01 {
             let a = (fx.warm_tint * 42.0).clamp(0.0, 80.0) as u8;
             painter.rect_filled(rect, 0.0, Color32::from_rgba_unmultiplied(255, 166, 92, a));
@@ -187,9 +213,10 @@ impl SceneRenderer {
             let a = (fx.dim * 210.0).clamp(0.0, 200.0) as u8;
             painter.rect_filled(rect, 0.0, Color32::from_rgba_unmultiplied(6, 7, 14, a));
         }
-        if fx.vignette > 0.02 {
-            paint_soft_vignette(painter, rect, fx.vignette);
+        if !fx.low_power_mode && fx.crt_scanlines > 0.01 {
+            paint_crt_scanlines(painter, rect, fx.crt_scanlines);
         }
+        paint_soft_vignette(painter, rect, fx.vignette);
     }
 
     fn paint_rainy_window_cat(
@@ -256,7 +283,7 @@ impl SceneRenderer {
 
         // 2. Hanging overhead wires & warm glowing bokeh bulbs
         let sway = (t * 0.85).sin() * 4.0;
-        let wire_stroke = Stroke::new(1.8, Color32::from_rgba_unmultiplied(16, 14, 34, 195));
+        let wire_stroke = Stroke::new(1.8_f32, Color32::from_rgba_unmultiplied(16, 14, 34, 195));
         for &(y1, cy, y2) in &[
             (0.03_f32, 0.14_f32, 0.16_f32),
             (0.09, 0.21, 0.19),
@@ -373,7 +400,7 @@ impl SceneRenderer {
                 1.0,
                 Color32::from_rgba_unmultiplied(255, 232, 168, (cw.warm * flick * 245.0) as u8),
             );
-            let muntin = Stroke::new(1.1, Color32::from_rgba_unmultiplied(22, 18, 42, 190));
+            let muntin = Stroke::new(1.1_f32, Color32::from_rgba_unmultiplied(22, 18, 42, 190));
             painter.line_segment([r.center_top(), r.center_bottom()], muntin);
             painter.line_segment([r.left_center(), r.right_center()], muntin);
         }
@@ -503,7 +530,7 @@ impl SceneRenderer {
             Stroke::NONE,
         ));
         // Whiskers
-        let whisker_stroke = Stroke::new(1.0, Color32::from_rgba_unmultiplied(18, 16, 34, 215));
+        let whisker_stroke = Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(18, 16, 34, 215));
         let wx = ox + w * 0.620;
         let wy = oy + h * 0.438 + breath;
         for i in -1..=1 {
@@ -528,7 +555,7 @@ impl SceneRenderer {
                 Vec2::new(w * 0.085, h * 0.21),
             ),
             0.0,
-            Stroke::new(8.0, Color32::from_rgb(25, 23, 48)),
+            Stroke::new(8.0_f32, Color32::from_rgb(25, 23, 48)),
             egui::StrokeKind::Middle,
         );
         // Open left sash glass reflection
@@ -680,7 +707,7 @@ impl SceneRenderer {
             painter.line_segment(
                 [Pos2::new(sx, sy), Pos2::new(sx + 70.0, sy - 42.0)],
                 Stroke::new(
-                    2.0,
+                    2.0_f32,
                     Color32::from_rgba_unmultiplied(255, 255, 255, ((1.0 - p) * 220.0) as u8),
                 ),
             );
@@ -798,6 +825,48 @@ impl SceneRenderer {
             );
         }
     }
+
+    fn paint_snow(&mut self, painter: &Painter, rect: Rect, dt: f32, intensity: f32) {
+        let count = ((self.snowflakes.len() as f32) * intensity.clamp(0.0, 1.0)) as usize;
+        let w = rect.width().max(1.0);
+        let h = rect.height().max(1.0);
+        let t = self.elapsed;
+        for f in self.snowflakes.iter_mut().take(count) {
+            f.y += f.speed * dt * (0.65 + intensity * 0.55);
+            if f.y > 1.05 {
+                f.y -= 1.1;
+            }
+            let sway = (t * 0.9 + f.sway_phase).sin() * 0.015;
+            let x = rect.left() + (f.x + sway).rem_euclid(1.0) * w;
+            let y = rect.top() + f.y * h;
+            let alpha = (f.alpha * intensity * 255.0).clamp(18.0, 210.0) as u8;
+            let c = Pos2::new(x, y);
+            painter.circle_filled(
+                c,
+                f.radius * 1.6,
+                Color32::from_rgba_unmultiplied(245, 238, 228, alpha / 3),
+            );
+            painter.circle_filled(
+                c,
+                f.radius,
+                Color32::from_rgba_unmultiplied(250, 244, 236, alpha),
+            );
+        }
+    }
+}
+
+fn paint_crt_scanlines(painter: &Painter, rect: Rect, strength: f32) {
+    let alpha = (strength.clamp(0.0, 1.0) * 52.0).round() as u8;
+    if alpha == 0 {
+        return;
+    }
+    let st = Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(8, 6, 12, alpha));
+    let mut y = rect.top();
+    let step = 4.0_f32;
+    while y < rect.bottom() {
+        painter.line_segment([Pos2::new(rect.left(), y), Pos2::new(rect.right(), y)], st);
+        y += step;
+    }
 }
 
 fn paint_radial_glow(painter: &Painter, center: Pos2, radius: f32, inner: Color32) {
@@ -851,29 +920,31 @@ fn paint_vertical_gradient(
 }
 
 fn paint_soft_vignette(painter: &Painter, rect: Rect, strength: f32) {
-    let a = (strength * 140.0).clamp(0.0, 160.0) as u8;
-    let edge = Color32::from_rgba_unmultiplied(4, 5, 12, a);
+    let top_a = (strength * 140.0).clamp(0.0, 160.0) as u8;
+    let bot_a = (strength * 140.0).clamp(72.0, 185.0) as u8;
+    let top_edge = Color32::from_rgba_unmultiplied(8, 7, 13, top_a);
+    let bot_edge = Color32::from_rgba_unmultiplied(8, 7, 13, bot_a);
     let clear = Color32::TRANSPARENT;
-    let band_h = rect.height() * 0.18;
+    if top_a > 2 {
+        let top_h = rect.height() * 0.16;
+        paint_vertical_gradient(
+            painter,
+            Rect::from_min_max(rect.left_top(), Pos2::new(rect.right(), rect.top() + top_h)),
+            top_edge,
+            Color32::from_rgba_unmultiplied(8, 7, 13, top_a / 3),
+            clear,
+        );
+    }
+    let bot_h = rect.height() * 0.24;
     paint_vertical_gradient(
         painter,
         Rect::from_min_max(
-            rect.left_top(),
-            Pos2::new(rect.right(), rect.top() + band_h),
-        ),
-        edge,
-        Color32::from_rgba_unmultiplied(4, 5, 12, a / 3),
-        clear,
-    );
-    paint_vertical_gradient(
-        painter,
-        Rect::from_min_max(
-            Pos2::new(rect.left(), rect.bottom() - band_h),
+            Pos2::new(rect.left(), rect.bottom() - bot_h),
             rect.right_bottom(),
         ),
         clear,
-        Color32::from_rgba_unmultiplied(4, 5, 12, a / 3),
-        edge,
+        Color32::from_rgba_unmultiplied(8, 7, 13, bot_a / 3),
+        bot_edge,
     );
 }
 

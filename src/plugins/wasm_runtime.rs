@@ -187,6 +187,7 @@ impl WasmPlugin {
             shortcut: d.shortcut,
             order: d.order,
             panel_kind: "plugin".to_string(),
+            tier: crate::models::DockTier::Primary,
         });
 
         let panel_subtitle = manifest

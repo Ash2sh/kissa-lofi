@@ -23,7 +23,7 @@
 
 <br />
 
-<img src="assets/preview.png" alt="Kissa desktop app showing the Rainy Window Cat scene and floating dark glass control dock" width="900" />
+<img src="assets/preview.png" alt="Kissa desktop app showing the Rainy Window Cat scene, ambient perimeter HUD, vinyl Now Playing overlay, and floating capsule dock with live audio spectrum" width="900" />
 
 </div>
 
@@ -39,13 +39,13 @@ Most lofi apps run inside a browser tab or bundle Chromium/WebView2 — quietly 
 
 ## Features
 
-- **Atmospheric Scenes & Custom Wallpapers** — Includes 4 animated GPU scenes (*Rainy Window Cat*, *Neon Rain Skyline*, *Midnight Starlight*, *Warm Study Dusk*), or drop in your own **photos** (`.jpg`, `.png`, `.webp`, `.gif`) and looping **videos** (`.mp4`, `.webm`, `.mov`, `.mkv`) with live rain, warm tint, dimmer, and vignette overlays.
-- **Instant Offline Radio + Your Music Library** — Start listening immediately with 4 built-in procedural lofi stations (*Chilling*, *Focusing*, *Drifting*, *Unwinding*), or scan your local `.mp3`, `.flac`, `.wav`, `.ogg`, `.m4a`, and `.aac` folders with shuffle, repeat, and seeking.
-- **8-Layer Ambient Soundscape Mixer** — Blend *Rain*, *Vinyl*, *Fireplace*, *Thunder*, *Night Wind*, *Cafe*, *Forest*, and *Ocean* in real time over any station or local track.
-- **5-Band EQ & Warm Tape Filter** — Shape your sound with a real-time stereo parametric equalizer, low-pass tape warmth cutoff, and custom presets.
-- **Focus & Sleep Timers** — Stay in flow with a built-in Pomodoro timer, soft completion chime, and local session checklist — or drift off with a Sleep timer that smoothly fades out over 30 seconds.
+- **Atmospheric Scenes & Custom Wallpapers** — Includes 4 animated GPU scenes (*Rainy Window Cat*, *Neon Rain Skyline*, *Midnight Starlight*, *Warm Study Dusk*), or drop in your own **photos** (`.jpg`, `.png`, `.webp`, `.gif`) and looping **videos** (`.mp4`, `.webm`, `.mov`, `.mkv`) with live rain, falling snow, CRT scanlines, warm tint, dimmer, and vignette overlays, instant room cycling (`V`), and **Low-Power Mode** (`L`).
+- **Instant Offline Radio + Your Music Library** — Start listening immediately with 4 built-in procedural lofi stations (*Chilling*, *Focusing*, *Drifting*, *Unwinding*) filtered by mood, or scan your local `.mp3`, `.flac`, `.wav`, `.ogg`, `.m4a`, and `.aac` folders with shuffle, repeat, top-edge capsule seeking, spinning vinyl Now Playing, and a live 16-bar audio spectrum fused onto the volume slider.
+- **8-Layer Ambient Soundscape Mixer** — Blend *Rain*, *Vinyl*, *Fireplace*, *Thunder*, *Night Wind*, *Cafe*, *Forest*, and *Ocean* in real time over any station or local track, with scene-paired **Scene Sounds** and 5 one-click **Quick Mix Presets**.
+- **5-Band EQ & Warm Tape Filter** — Shape your sound with a master EQ bypass toggle, live frequency response curve, descriptive presets, 5 parametric bands, low-pass tape warmth cutoff, and custom presets.
+- **Focus & Sleep Timers** — Stay in flow with a circular Pomodoro timer, 3 procedural completion chimes (*Bell*, *Singing Bowl*, *Soft Rhodes*), a draggable pinned Focus mini-widget, and local session checklist — or drift off with named Sleep presets (*Nap 15m*..*Cycle 90m*) and a smooth 30s fade-out that restores volume if canceled.
 - **One-Click Atmosphere Scenes & Offline Sharing** — Save your favorite visual + EQ + ambience + music combinations as Scenes, and share them offline using compact `lofi-scene-v1:...` codes.
-- **Modular Dock & WebAssembly Plugins** — Every single button on the bottom dock is a toggleable plugin. Drop `.wasm` or `.wat` plugins onto the window to add new buttons and live DSP effects safely in a sandbox.
+- **Compact Capsule Dock & WebAssembly Plugins** — Every module implements the unified `LofiPlugin` trait: high-frequency tools live on the compact floating capsule (with secondary tools in the `•••` flyout or an optional Expanded Dock mode in the `≡` menu), paired with an ambient clock and gentle 6s idle auto-fade HUD. Drop `.wasm` or `.wat` plugins onto the window to add new dock buttons and live DSP effects safely in a sandbox.
 - **Private & Local-First** — Zero accounts, zero ads, zero telemetry. Everything stays on your machine.
 
 ---
@@ -101,15 +101,16 @@ Measured on Windows x64 (`--release`, LTO + stripped) while streaming an `854×4
 
 ## Keyboard Shortcuts
 
-Every control lives inside a compact floating dock at the bottom of the screen and responds instantly to the keyboard:
+Every control lives inside a compact floating capsule & quiet perimeter HUD and responds instantly to the keyboard (automatically paused while typing in inputs):
 
 | Key | Action | Key | Action |
 | :---: | :--- | :---: | :--- |
 | `Space` | Play / Pause | `1` – `5` | `EQ`, `Music`, `Visuals`, `Sounds`, `Scenes` |
-| `M` | Mute / Unmute | `6` – `0` | `History`, `Share`, `Keys`, `Focus`, `Sleep` |
+| `M` | Mute / Unmute All | `6` – `0` | `History`, `Share`, `Keys`, `Focus`, `Sleep` |
 | `↑` / `↓` | Volume Up / Down | `G` | Open **Plugin Manager** |
-| `N` / `P` | Next / Previous Track | `H` | **Cinema Mode** (Hide / Show UI) |
-| `F` | Toggle Fullscreen | `Esc` | Close Popover / Exit Cinema Mode |
+| `N` / `P` · `←` / `→` | Next / Previous Track or Station | `H` | **Cinema Mode** (Hide / Show HUD) |
+| `V` | Cycle Visual Room | `L` | Toggle **Low-Power Mode** |
+| `F` | Toggle Fullscreen | `?` / `Esc` | Shortcuts / Close Popover or Exit Cinema |
 
 ---
 
@@ -117,7 +118,7 @@ Every control lives inside a compact floating dock at the bottom of the screen a
 
 Kissa's bottom dock is completely plugin-driven — all 10 built-in modules (`EQ` through `Sleep`) and every third-party WebAssembly plugin implement the same unified `LofiPlugin` trait.
 
-- Press **`G`** (or click **Plugins** top-right) to hide any built-in dock buttons you don't use or install new `.wasm` / `.wat` plugins.
+- Press **`G`** (or open **Plugin Manager** from the top-right `≡` menu or `•••` flyout) to hide any built-in dock buttons you don't use or install new `.wasm` / `.wat` plugins.
 - Kissa automatically installs a starter external plugin (**Tape Lab**) so you can see third-party dock buttons and live Wasm DSP in action out of the box.
 - Want to build your own? Read the **[WebAssembly Plugin ABI v1 Guide](plugins/README.md)** or inspect the readable example at [`plugins/rainy-lo-fi-warmth.wat`](plugins/rainy-lo-fi-warmth.wat).
 
@@ -146,7 +147,8 @@ Contributions of all kinds are welcome — bug fixes, new animated scenes, audio
 
 ## Credits & License
 
-- Visually and conceptually inspired by **[LofiCafe](https://lofi.cafe/)**.
+- Visually and conceptually inspired by **[LofiCafe](https://lofi.cafe/)**, **[Melofi](https://www.melofi.app/)**, and **[LofiRadio24](https://lofiradio24.com/)**.
+- Bundles SIL Open Font License fonts (**Plus Jakarta Sans** & **JetBrains Mono** — see [`assets/fonts/OFL.txt`](assets/fonts/OFL.txt)).
 - Licensed under the **[MIT License](LICENSE)**.
 
 <div align="center">

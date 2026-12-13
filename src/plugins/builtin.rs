@@ -1,4 +1,4 @@
-use crate::models::{DockModuleSpec, PluginKind, PluginMetadata};
+use crate::models::{DockModuleSpec, DockTier, PluginKind, PluginMetadata};
 use crate::plugins::{LofiPlugin, PluginError, PluginEvent};
 
 pub struct BuiltinModulePlugin {
@@ -9,6 +9,7 @@ pub struct BuiltinModulePlugin {
     icon: &'static str,
     shortcut: &'static str,
     order: i32,
+    tier: DockTier,
     description: &'static str,
 }
 
@@ -22,6 +23,7 @@ impl BuiltinModulePlugin {
         icon: &'static str,
         shortcut: &'static str,
         order: i32,
+        tier: DockTier,
         description: &'static str,
     ) -> Self {
         Self {
@@ -32,6 +34,7 @@ impl BuiltinModulePlugin {
             icon,
             shortcut,
             order,
+            tier,
             description,
         }
     }
@@ -51,6 +54,7 @@ impl LofiPlugin for BuiltinModulePlugin {
             shortcut: Some(self.shortcut.to_string()),
             order: self.order,
             panel_kind: "builtin".to_string(),
+            tier: self.tier,
         })
     }
 
@@ -84,6 +88,7 @@ pub fn builtin_module_plugins() -> Vec<Box<dyn LofiPlugin>> {
             "eq",
             "1",
             10,
+            DockTier::Secondary,
             "5-band parametric native Rust DSP equalizer, tape low-pass filter, and EQ presets.",
         )),
         Box::new(BuiltinModulePlugin::new(
@@ -94,6 +99,7 @@ pub fn builtin_module_plugins() -> Vec<Box<dyn LofiPlugin>> {
             "music",
             "2",
             20,
+            DockTier::Primary,
             "Procedural Rust lofi synth stations and streaming local audio library (MP3/FLAC/WAV/OGG).",
         )),
         Box::new(BuiltinModulePlugin::new(
@@ -104,6 +110,7 @@ pub fn builtin_module_plugins() -> Vec<Box<dyn LofiPlugin>> {
             "visuals",
             "3",
             30,
+            DockTier::Primary,
             "Native GPU Canvas scenes, local photo/video wallpapers, FX overlays, and FPS power caps.",
         )),
         Box::new(BuiltinModulePlugin::new(
@@ -114,6 +121,7 @@ pub fn builtin_module_plugins() -> Vec<Box<dyn LofiPlugin>> {
             "sounds",
             "4",
             40,
+            DockTier::Primary,
             "8-layer procedural Rust ambient soundscape synthesizer.",
         )),
         Box::new(BuiltinModulePlugin::new(
@@ -124,6 +132,7 @@ pub fn builtin_module_plugins() -> Vec<Box<dyn LofiPlugin>> {
             "scenes",
             "5",
             50,
+            DockTier::Primary,
             "Save and recall complete atmosphere snapshots combining visual, EQ, ambience, and audio.",
         )),
         Box::new(BuiltinModulePlugin::new(
@@ -134,6 +143,7 @@ pub fn builtin_module_plugins() -> Vec<Box<dyn LofiPlugin>> {
             "history",
             "6",
             60,
+            DockTier::Secondary,
             "Private on-disk history of recently played stations, local tracks, and scenes.",
         )),
         Box::new(BuiltinModulePlugin::new(
@@ -144,6 +154,7 @@ pub fn builtin_module_plugins() -> Vec<Box<dyn LofiPlugin>> {
             "share",
             "7",
             70,
+            DockTier::Secondary,
             "Export and import portable local-first scene codes and JSON presets.",
         )),
         Box::new(BuiltinModulePlugin::new(
@@ -154,6 +165,7 @@ pub fn builtin_module_plugins() -> Vec<Box<dyn LofiPlugin>> {
             "keys",
             "8",
             80,
+            DockTier::Secondary,
             "Quick-reference keyboard shortcuts, Cinema Mode, and Fullscreen controls.",
         )),
         Box::new(BuiltinModulePlugin::new(
@@ -164,6 +176,7 @@ pub fn builtin_module_plugins() -> Vec<Box<dyn LofiPlugin>> {
             "focus",
             "9",
             90,
+            DockTier::Primary,
             "Pomodoro / deep-work timer with completion chime and persistent local task checklist.",
         )),
         Box::new(BuiltinModulePlugin::new(
@@ -174,6 +187,7 @@ pub fn builtin_module_plugins() -> Vec<Box<dyn LofiPlugin>> {
             "sleep",
             "0",
             100,
+            DockTier::Secondary,
             "Countdown sleep timer with smooth 30-second audio and ambience fade-out.",
         )),
     ]

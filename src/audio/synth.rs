@@ -90,17 +90,51 @@ impl LofiSynth {
         }
     }
 
-    pub fn trigger_chime(&mut self) {
-        for (i, &freq) in [523.25_f32, 659.25, 783.99].iter().enumerate() {
-            if let Some(slot) = self.bells.get_mut(i) {
-                *slot = BellVoice {
-                    active: true,
-                    phase: 0.0,
-                    freq,
-                    age: -(i as f32) * 0.13,
-                    duration: 1.25,
-                    amp: 0.14,
-                };
+    pub fn trigger_chime_kind(&mut self, kind: &str) {
+        match kind {
+            "bowl" => {
+                for (i, &freq) in [261.63_f32, 264.15, 523.25].iter().enumerate() {
+                    if let Some(slot) = self.bells.get_mut(i) {
+                        *slot = BellVoice {
+                            active: true,
+                            phase: 0.0,
+                            freq,
+                            age: -(i as f32) * 0.03,
+                            duration: 2.5,
+                            amp: if i == 2 { 0.06 } else { 0.13 },
+                        };
+                    }
+                }
+            }
+            "rhodes" => {
+                for (idx, &midi) in [72_u8, 76, 79, 83].iter().enumerate() {
+                    if let Some(v) = self.voices.iter_mut().find(|v| !v.active) {
+                        *v = RhodesVoice {
+                            active: true,
+                            phase: 0.0,
+                            overtone_phase: 0.0,
+                            freq: midi_to_hz(midi),
+                            age: -(idx as f32) * 0.11,
+                            duration: 1.8,
+                            amp: 0.095,
+                            pan: 0.35 + (idx as f32 / 3.0) * 0.30,
+                        };
+                    }
+                }
+            }
+            _ => {
+                for (i, &freq) in [523.25_f32, 659.25, 783.99].iter().enumerate() {
+                    if let Some(slot) = self.bells.get_mut(i) {
+                        *slot = BellVoice {
+                            active: true,
+                            phase: 0.0,
+                            freq,
+                            age: -(i as f32) * 0.13,
+                            duration: 1.25,
+                            amp: 0.14,
+                        };
+                    }
+                }
             }
         }
     }
@@ -336,5 +370,24 @@ impl LofiSynth {
         }
 
         (l * 0.82, r * 0.82)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn all_focus_chime_kinds_emit_audio_while_paused() {
+        for kind in ["bell", "bowl", "rhodes"] {
+            let mut synth = LofiSynth::new(48_000.0);
+            synth.trigger_chime_kind(kind);
+            let mut peak = 0.0_f32;
+            for _ in 0..24_000 {
+                let (l, r) = synth.next_sample(false);
+                peak = peak.max(l.abs()).max(r.abs());
+            }
+            assert!(peak > 0.01, "chime '{kind}' emitted near-zero peak {peak}");
+        }
     }
 }

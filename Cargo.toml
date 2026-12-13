@@ -26,6 +26,7 @@ wasmi = "0.40"
 wat = "1"
 walkdir = "2"
 thiserror = "2"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 
 [profile.release]
 panic = "abort"

@@ -67,6 +67,12 @@ pub struct VisualFxSettings {
     pub warm_tint: f32,
     pub fps_cap: u32,
     pub pause_when_hidden: bool,
+    #[serde(default)]
+    pub snow_overlay: f32,
+    #[serde(default)]
+    pub crt_scanlines: f32,
+    #[serde(default)]
+    pub low_power_mode: bool,
 }
 
 impl Default for VisualFxSettings {
@@ -78,6 +84,9 @@ impl Default for VisualFxSettings {
             warm_tint: 0.08,
             fps_cap: 30,
             pause_when_hidden: true,
+            snow_overlay: 0.0,
+            crt_scanlines: 0.0,
+            low_power_mode: false,
         }
     }
 }
@@ -159,6 +168,14 @@ pub struct FocusTask {
     pub done: bool,
 }
 
+fn default_true() -> bool {
+    true
+}
+
+fn default_focus_chime() -> String {
+    "bell".to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppConfig {
@@ -185,6 +202,22 @@ pub struct AppConfig {
     pub completed_focus_sessions: u32,
     pub focus_tasks: Vec<FocusTask>,
     pub disabled_plugins: Vec<String>,
+    #[serde(default = "default_true")]
+    pub eq_enabled: bool,
+    #[serde(default = "default_focus_chime")]
+    pub focus_chime: String,
+    #[serde(default = "default_true")]
+    pub show_clock: bool,
+    #[serde(default)]
+    pub clock_24h: bool,
+    #[serde(default = "default_true")]
+    pub show_visualizer: bool,
+    #[serde(default = "default_true")]
+    pub idle_auto_hide: bool,
+    #[serde(default = "default_true")]
+    pub compact_dock: bool,
+    #[serde(default)]
+    pub focus_widget_pinned: bool,
 }
 
 impl Default for AppConfig {
@@ -217,8 +250,24 @@ impl Default for AppConfig {
                 done: false,
             }],
             disabled_plugins: Vec::new(),
+            eq_enabled: true,
+            focus_chime: default_focus_chime(),
+            show_clock: true,
+            clock_24h: false,
+            show_visualizer: true,
+            idle_auto_hide: true,
+            compact_dock: true,
+            focus_widget_pinned: false,
         }
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum DockTier {
+    #[default]
+    Primary,
+    Secondary,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -239,6 +288,8 @@ pub struct DockModuleSpec {
     pub order: i32,
     /// "builtin" | "plugin"
     pub panel_kind: String,
+    #[serde(default)]
+    pub tier: DockTier,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -361,6 +412,7 @@ pub struct PluginRegistrySnapshot {
 pub struct LofiStation {
     pub id: &'static str,
     pub name: &'static str,
+    pub display_name: &'static str,
     pub mood: &'static str,
     pub listeners: u32,
     pub bpm: f32,
@@ -376,15 +428,22 @@ pub struct AmbientChannelDef {
     pub description: &'static str,
 }
 
+#[derive(Debug, Clone)]
+pub struct AmbientMixPreset {
+    pub name: &'static str,
+    pub channels: &'static [(&'static str, f32)],
+}
+
 pub const BUILTIN_STATIONS: &[LofiStation] = &[
     LofiStation {
         id: "focus-zone-relax-mellow",
         name: "focus-zone-relax-mellow",
+        display_name: "Focus Zone · Relax Mellow",
         mood: "CHILLING",
         listeners: 8,
         bpm: 74.0,
         description: "Warm electric piano chords and soft dusty boom-bap for calm evening flow.",
-        accent_rgb: [59, 130, 246],
+        accent_rgb: [244, 169, 80],
         chords: &[
             [53, 57, 60, 64, 67],
             [52, 55, 59, 62, 67],
@@ -395,11 +454,12 @@ pub const BUILTIN_STATIONS: &[LofiStation] = &[
     LofiStation {
         id: "midnight-study-rhodes",
         name: "midnight-study-rhodes",
+        display_name: "Midnight Study Rhodes",
         mood: "FOCUSING",
         listeners: 14,
         bpm: 78.0,
         description: "Steady mellow Rhodes loops with minimal percussion for deep concentration.",
-        accent_rgb: [139, 92, 246],
+        accent_rgb: [167, 139, 250],
         chords: &[
             [57, 60, 64, 67, 71],
             [53, 57, 60, 64, 69],
@@ -410,11 +470,12 @@ pub const BUILTIN_STATIONS: &[LofiStation] = &[
     LofiStation {
         id: "tokyo-afterhours-dub",
         name: "tokyo-afterhours-dub",
+        display_name: "Tokyo Afterhours Dub",
         mood: "DRIFTING",
         listeners: 11,
         bpm: 70.0,
         description: "Rain-soaked minor seventh harmonies and deep tape-filtered sub bass.",
-        accent_rgb: [236, 72, 153],
+        accent_rgb: [229, 122, 141],
         chords: &[
             [51, 55, 58, 62, 65],
             [50, 53, 57, 60, 65],
@@ -425,6 +486,7 @@ pub const BUILTIN_STATIONS: &[LofiStation] = &[
     LofiStation {
         id: "sleepy-sunset-tape",
         name: "sleepy-sunset-tape",
+        display_name: "Sleepy Sunset Tape",
         mood: "UNWINDING",
         listeners: 6,
         bpm: 64.0,
@@ -527,4 +589,102 @@ pub fn builtin_eq_presets() -> Vec<EqPreset> {
             source: "builtin".to_string(),
         },
     ]
+}
+
+pub const AMBIENT_MIX_PRESETS: &[AmbientMixPreset] = &[
+    AmbientMixPreset {
+        name: "Rain Window",
+        channels: &[("rain", 0.50), ("vinyl", 0.20)],
+    },
+    AmbientMixPreset {
+        name: "Cafe Table",
+        channels: &[("cafe", 0.48), ("rain", 0.22), ("vinyl", 0.14)],
+    },
+    AmbientMixPreset {
+        name: "Stormy Night",
+        channels: &[("rain", 0.62), ("thunder", 0.30), ("wind", 0.24)],
+    },
+    AmbientMixPreset {
+        name: "Hearth Study",
+        channels: &[("fireplace", 0.46), ("vinyl", 0.22)],
+    },
+    AmbientMixPreset {
+        name: "Forest Dusk",
+        channels: &[("forest", 0.45), ("wind", 0.26)],
+    },
+];
+
+pub fn scene_paired_sounds(visual_id: &str) -> &'static [&'static str] {
+    match visual_id {
+        "rainy-window-cat" => &["rain", "vinyl", "wind"],
+        "neon-rain-skyline" => &["rain", "thunder", "wind"],
+        "midnight-starlight" => &["wind", "forest", "vinyl"],
+        "warm-study-dusk" => &["fireplace", "vinyl", "cafe"],
+        _ => &["rain", "vinyl"],
+    }
+}
+
+pub fn eq_preset_description(id: &str) -> &'static str {
+    match id {
+        "flat" => "Uncolored reference balance",
+        "warm-lofi" => "Gentle tape roll-off & cozy lows",
+        "bass-boost" => "Full-bodied sub warmth & punch",
+        "late-night" => "Softened highs for quiet hours",
+        "radio-vinyl" => "Mid-forward vintage speaker tone",
+        "focus-clarity" => "Crisp keys with clean low end",
+        _ => "Custom shaped tone profile",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn legacy_config_json_deserializes_with_defaults() {
+        let legacy = r#"{
+            "volume": 0.65,
+            "muted": false,
+            "activeSceneId": "rainy-window-chill",
+            "visual": { "kind": "canvas", "id": "rainy-window-cat", "label": "Rainy Window Cat" },
+            "visualFx": {
+                "rainOverlay": 0.55,
+                "vignette": 0.35,
+                "dim": 0.04,
+                "warmTint": 0.08,
+                "fpsCap": 30,
+                "pauseWhenHidden": true
+            },
+            "eqPresetId": "flat",
+            "eqBands": [0.0, 0.0, 0.0, 0.0, 0.0],
+            "tapeCutoffHz": 18500.0,
+            "ambience": {},
+            "audioSource": { "kind": "station", "id": "focus-zone-relax-mellow", "label": "focus-zone-relax-mellow" },
+            "shuffle": false,
+            "repeatMode": "all",
+            "customMusicDirs": [],
+            "customVisualDirs": [],
+            "customSoundDirs": [],
+            "customPluginDirs": [],
+            "extraFiles": [],
+            "customEqPresets": [],
+            "focusMinutes": 25,
+            "breakMinutes": 5,
+            "completedFocusSessions": 0,
+            "focusTasks": [],
+            "disabledPlugins": []
+        }"#;
+        let cfg: AppConfig = serde_json::from_str(legacy).unwrap();
+        assert!(cfg.eq_enabled);
+        assert_eq!(cfg.focus_chime, "bell");
+        assert!(cfg.show_clock);
+        assert!(!cfg.clock_24h);
+        assert!(cfg.show_visualizer);
+        assert!(cfg.idle_auto_hide);
+        assert!(cfg.compact_dock);
+        assert!(!cfg.focus_widget_pinned);
+        assert_eq!(cfg.visual_fx.snow_overlay, 0.0);
+        assert_eq!(cfg.visual_fx.crt_scanlines, 0.0);
+        assert!(!cfg.visual_fx.low_power_mode);
+    }
 }

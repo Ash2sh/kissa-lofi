@@ -1,6 +1,10 @@
 pub mod dock;
+pub mod hud;
+pub mod icons;
 pub mod popovers;
 pub mod scenes;
+pub mod theme;
+pub mod widgets;
 
 use crate::audio::AudioEngine;
 use crate::models::{
@@ -11,8 +15,15 @@ use crate::models::{
 use crate::plugins::{PluginEvent, PluginManager};
 use crate::storage::{classify_media_path, now_unix, strip_windows_verbatim_prefix, LocalStorage};
 use crate::ui::dock::{show_dock, DockViewState};
-use crate::ui::popovers::{format_clock, show_active_popover};
+use crate::ui::hud::{
+    show_drop_overlay, show_now_playing_overlay, show_pinned_focus_widget, show_top_hud,
+};
+use crate::ui::popovers::show_active_popover;
 use crate::ui::scenes::{SceneRenderer, BUILTIN_CANVAS_SCENES};
+use crate::ui::theme::{
+    apply_kissa_theme, body, elevated_glass_frame, BORDER_SUBTLE, GLASS_SURFACE, TEXT_PRIMARY,
+    TEXT_SECONDARY,
+};
 use crate::video::BackgroundMedia;
 use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
 use egui::{
@@ -57,11 +68,15 @@ pub struct KissaApp {
     pub active_plugin_panel: Option<PluginPanelView>,
     pub hud_hidden: bool,
     pub fullscreen: bool,
+    pub menu_open: bool,
+    pub more_tray_open: bool,
 
     // UI transient inputs & sub-tabs
     pub music_tab: usize,
     pub visuals_tab: usize,
     pub plugin_mgr_tab: usize,
+    pub music_mood_filter: Option<&'static str>,
+    pub custom_sleep_minutes: u32,
     pub music_search: String,
     pub new_eq_name: String,
     pub new_scene_name: String,
@@ -69,12 +84,17 @@ pub struct KissaApp {
     pub new_task_text: String,
     pub share_import_text: String,
 
-    // Timers
+    // Timers & Animation state
     pub focus_running: bool,
     pub focus_is_break: bool,
     pub focus_remaining_sec: u32,
     pub sleep_running: bool,
     pub sleep_remaining_sec: u32,
+    pub sleep_total_sec: u32,
+    pub hud_alpha: f32,
+    pub vinyl_angle: f32,
+    pub smoothed_bands: [f32; 8],
+    last_pointer_activity: Instant,
     last_sec_tick: Instant,
     last_frame: Instant,
 
@@ -109,6 +129,7 @@ impl KissaApp {
         audio.set_volume(config.volume);
         audio.set_muted(config.muted);
         audio.set_eq(config.eq_bands);
+        audio.set_eq_enabled(config.eq_enabled);
         audio.set_tape_cutoff(config.tape_cutoff_hz);
         audio.set_ambience(&config.ambience);
 
@@ -144,9 +165,13 @@ impl KissaApp {
             active_plugin_panel: None,
             hud_hidden: false,
             fullscreen: false,
+            menu_open: false,
+            more_tray_open: false,
             music_tab: 0,
             visuals_tab: 0,
             plugin_mgr_tab: 0,
+            music_mood_filter: None,
+            custom_sleep_minutes: 30,
             music_search: String::new(),
             new_eq_name: String::new(),
             new_scene_name: String::new(),
@@ -158,6 +183,11 @@ impl KissaApp {
             focus_remaining_sec,
             sleep_running: false,
             sleep_remaining_sec: 0,
+            sleep_total_sec: 0,
+            hud_alpha: 1.0,
+            vinyl_angle: 0.0,
+            smoothed_bands: [0.0; 8],
+            last_pointer_activity: Instant::now(),
             last_sec_tick: Instant::now(),
             last_frame: Instant::now(),
             toast_msg: None,
@@ -180,6 +210,8 @@ impl KissaApp {
     pub fn close_panel(&mut self) {
         self.active_panel = None;
         self.active_plugin_panel = None;
+        self.menu_open = false;
+        self.more_tray_open = false;
     }
 
     pub fn toggle_hud(&mut self) {
@@ -190,6 +222,8 @@ impl KissaApp {
     }
 
     pub fn toggle_plugin_manager(&mut self) {
+        self.menu_open = false;
+        self.more_tray_open = false;
         if self.active_panel == Some(ActivePanel::PluginManager) {
             self.close_panel();
         } else {
@@ -201,6 +235,8 @@ impl KissaApp {
 
     pub fn open_external_plugin(&mut self, plugin_id: &str, module_id: &str) {
         self.hud_hidden = false;
+        self.menu_open = false;
+        self.more_tray_open = false;
         self.active_plugin_panel = self
             .plugin_mgr
             .render_plugin_panel(plugin_id)
@@ -210,6 +246,30 @@ impl KissaApp {
             plugin_id: plugin_id.to_string(),
             module_id: module_id.to_string(),
         });
+    }
+
+    pub fn switch_to_builtin(&mut self, id: &str) {
+        self.hud_hidden = false;
+        self.menu_open = false;
+        self.more_tray_open = false;
+        self.active_plugin_panel = None;
+        self.active_panel = Some(ActivePanel::Builtin(id.to_string()));
+    }
+
+    pub fn toggle_dock_by_id(&mut self, id: &str) {
+        if let Some(m) = self
+            .plugin_snap
+            .dock_modules
+            .iter()
+            .find(|m| m.id == id)
+            .cloned()
+        {
+            self.toggle_dock_module(&m);
+        } else if self.active_panel == Some(ActivePanel::Builtin(id.to_string())) {
+            self.close_panel();
+        } else {
+            self.switch_to_builtin(id);
+        }
     }
 
     fn toggle_dock_module(&mut self, module: &DockModuleSpec) {
@@ -223,6 +283,8 @@ impl KissaApp {
             return;
         }
         self.hud_hidden = false;
+        self.menu_open = false;
+        self.more_tray_open = false;
         if module.panel_kind == "builtin" {
             self.active_plugin_panel = None;
             self.active_panel = Some(ActivePanel::Builtin(module.id.clone()));
@@ -231,10 +293,18 @@ impl KissaApp {
         }
     }
 
+    pub fn toggle_eq_enabled(&mut self, enabled: bool) {
+        self.config.eq_enabled = enabled;
+        self.audio.set_eq_enabled(enabled);
+        self.save_config();
+    }
+
     pub fn apply_eq_preset(&mut self, preset: EqPreset) {
+        self.config.eq_enabled = true;
         self.config.eq_preset_id = preset.id;
         self.config.eq_bands = preset.bands;
         self.config.tape_cutoff_hz = preset.tape_cutoff_hz;
+        self.audio.set_eq_enabled(true);
         self.audio.set_eq(self.config.eq_bands);
         self.audio.set_tape_cutoff(self.config.tape_cutoff_hz);
         self.save_config();
@@ -429,6 +499,50 @@ impl KissaApp {
         self.toast(format!("Background: {}", item.title));
     }
 
+    pub fn cycle_visual(&mut self, delta: isize) {
+        enum Entry<'a> {
+            Canvas(&'static str, &'static str),
+            Local(&'a MediaItem),
+        }
+        let mut items: Vec<Entry<'_>> = BUILTIN_CANVAS_SCENES
+            .iter()
+            .map(|s| Entry::Canvas(s.id, s.name))
+            .collect();
+        for v in &self.library.visuals {
+            items.push(Entry::Local(v));
+        }
+        if items.is_empty() {
+            return;
+        }
+        let cur = items
+            .iter()
+            .position(|entry| match entry {
+                Entry::Canvas(id, _) => {
+                    self.config.visual.kind == "canvas" && self.config.visual.id == *id
+                }
+                Entry::Local(m) => self.config.visual.id == m.file_path,
+            })
+            .unwrap_or(0);
+        let next = (cur as isize + delta).rem_euclid(items.len() as isize) as usize;
+        match &items[next] {
+            Entry::Canvas(id, name) => self.select_canvas_scene(id, name),
+            Entry::Local(item) => {
+                let cloned = (*item).clone();
+                self.select_local_visual(&cloned);
+            }
+        }
+    }
+
+    pub fn toggle_low_power(&mut self) {
+        self.config.visual_fx.low_power_mode = !self.config.visual_fx.low_power_mode;
+        self.save_config();
+        if self.config.visual_fx.low_power_mode {
+            self.toast("Low-Power Mode: On (15 FPS)");
+        } else {
+            self.toast("Low-Power Mode: Off");
+        }
+    }
+
     fn sync_visual_media(&mut self, ctx: &egui::Context) {
         if !self.pending_visual_init {
             return;
@@ -465,6 +579,16 @@ impl KissaApp {
         self.config.ambience.clear();
         self.audio.set_ambience(&self.config.ambience);
         self.save_config();
+    }
+
+    pub fn apply_ambient_mix_preset(&mut self, name: &str, channels: &[(&str, f32)]) {
+        self.config.ambience.clear();
+        for &(id, level) in channels {
+            self.config.ambience.insert(id.to_string(), level);
+        }
+        self.audio.set_ambience(&self.config.ambience);
+        self.save_config();
+        self.toast(format!("Ambience: {name}"));
     }
 
     pub fn apply_scene(&mut self, scene: ScenePreset) {
@@ -806,20 +930,69 @@ impl KissaApp {
     }
 
     pub fn start_sleep(&mut self, minutes: u32) {
+        let secs = minutes.max(1) * 60;
         self.sleep_running = true;
-        self.sleep_remaining_sec = minutes * 60;
+        self.sleep_total_sec = secs;
+        self.sleep_remaining_sec = secs;
         self.audio.set_sleep_fade(1.0);
-        self.toast(format!("Sleep timer set for {minutes} min"));
+        self.toast(format!("Sleep timer set for {} min", minutes.max(1)));
     }
 
     pub fn cancel_sleep(&mut self) {
         self.sleep_running = false;
         self.sleep_remaining_sec = 0;
+        self.sleep_total_sec = 0;
         self.audio.set_sleep_fade(1.0);
-        self.toast("Sleep timer cancelled");
+        self.toast("Sleep timer cancelled — volume restored");
     }
 
-    fn current_track_display(&self) -> (String, String, String) {
+    pub fn set_focus_chime(&mut self, kind: &str) {
+        self.config.focus_chime = kind.to_string();
+        self.save_config();
+        self.audio.play_chime_kind(kind);
+    }
+
+    pub fn skip_focus_phase(&mut self) {
+        self.focus_running = false;
+        self.focus_is_break = !self.focus_is_break;
+        let mins = if self.focus_is_break {
+            self.config.break_minutes.max(1)
+        } else {
+            self.config.focus_minutes.max(1)
+        };
+        self.focus_remaining_sec = mins * 60;
+        self.toast(if self.focus_is_break {
+            "Switched to Break phase"
+        } else {
+            "Switched to Focus phase"
+        });
+    }
+
+    pub fn toggle_focus_pin(&mut self) {
+        self.config.focus_widget_pinned = !self.config.focus_widget_pinned;
+        self.save_config();
+    }
+
+    pub fn active_accent_rgb(&self) -> [u8; 3] {
+        if self.config.audio_source.kind == "station" {
+            if let Some(st) = BUILTIN_STATIONS
+                .iter()
+                .find(|s| s.id == self.config.audio_source.id)
+            {
+                return st.accent_rgb;
+            }
+        }
+        if let Some(sc) = self
+            .scenes
+            .iter()
+            .find(|s| s.id == self.config.active_scene_id)
+        {
+            return sc.accent_rgb;
+        }
+        [244, 169, 80]
+    }
+
+    pub fn current_track_display(&self) -> (String, String, String) {
         if self.config.audio_source.kind == "local" {
             let title = self
                 .library
@@ -840,7 +1013,7 @@ impl KissaApp {
             .unwrap_or(&BUILTIN_STATIONS[0]);
         (
             st.mood.to_string(),
-            st.name.to_string(),
+            st.display_name.to_string(),
             format!("{} listening", st.listeners),
         )
     }
@@ -860,8 +1033,12 @@ impl KissaApp {
         "Custom EQ".to_string()
     }
 
-    fn status_line(&self) -> String {
-        let eq = self.current_eq_name();
+    pub fn status_line(&self) -> String {
+        let eq = if self.config.eq_enabled {
+            self.current_eq_name()
+        } else {
+            "EQ Off".to_string()
+        };
         let active_amb: Vec<&str> = AMBIENT_CHANNELS
             .iter()
             .filter(|c| self.config.ambience.get(c.id).copied().unwrap_or(0.0) > 0.01)
@@ -936,7 +1113,7 @@ impl KissaApp {
             if i.key_pressed(Key::Space) {
                 self.audio.toggle_play();
             } else if i.key_pressed(Key::Escape) {
-                if self.active_panel.is_some() {
+                if self.menu_open || self.more_tray_open || self.active_panel.is_some() {
                     self.close_panel();
                 } else if self.hud_hidden {
                     self.hud_hidden = false;
@@ -949,6 +1126,10 @@ impl KissaApp {
                 self.toggle_plugin_manager();
             } else if i.key_pressed(Key::H) {
                 self.toggle_hud();
+            } else if i.key_pressed(Key::V) {
+                self.cycle_visual(1);
+            } else if i.key_pressed(Key::L) {
+                self.toggle_low_power();
             } else if i.key_pressed(Key::F) {
                 self.fullscreen = !self.fullscreen;
                 ctx.send_viewport_cmd(ViewportCommand::Fullscreen(self.fullscreen));
@@ -960,10 +1141,14 @@ impl KissaApp {
                 self.config.volume = (self.config.volume - 0.05).max(0.0);
                 self.audio.set_volume(self.config.volume);
                 self.save_config();
-            } else if i.key_pressed(Key::N) {
+            } else if i.key_pressed(Key::N) || i.key_pressed(Key::ArrowRight) {
                 self.step_track(1);
-            } else if i.key_pressed(Key::P) {
+            } else if i.key_pressed(Key::P) || i.key_pressed(Key::ArrowLeft) {
                 self.step_track(-1);
+            } else if i.key_pressed(Key::Questionmark)
+                || (i.key_pressed(Key::Slash) && i.modifiers.shift)
+            {
+                self.toggle_dock_by_id("keys");
             } else {
                 let digit_keys = [
                     (Key::Num1, "1"),
@@ -1014,7 +1199,7 @@ impl KissaApp {
             self.focus_remaining_sec = self.focus_remaining_sec.saturating_sub(1);
             if self.focus_remaining_sec == 0 {
                 self.focus_running = false;
-                self.audio.play_chime();
+                self.audio.play_chime_kind(&self.config.focus_chime);
                 if !self.focus_is_break {
                     self.config.completed_focus_sessions += 1;
                     self.focus_is_break = true;
@@ -1073,9 +1258,43 @@ impl eframe::App for KissaApp {
             self.register_dropped_or_picked_path(&path);
         }
 
+        // Track user activity for gentle idle auto-fade HUD
+        let active_input = ctx.input(|i| {
+            i.pointer.delta().length_sq() > 0.25
+                || i.pointer.any_down()
+                || i.pointer.any_released()
+                || i.smooth_scroll_delta.length_sq() > 0.1
+                || !i.keys_down.is_empty()
+        });
+        if active_input {
+            self.last_pointer_activity = Instant::now();
+        }
+        let keep_hud_bright = !self.config.idle_auto_hide
+            || self.active_panel.is_some()
+            || self.menu_open
+            || self.more_tray_open
+            || self.screenshot_target.is_some()
+            || self.last_pointer_activity.elapsed() < Duration::from_secs(6);
+        let target_alpha = if keep_hud_bright { 1.0_f32 } else { 0.18_f32 };
+        let lerp_t = (dt * 6.0).clamp(0.0, 1.0);
+        self.hud_alpha += (target_alpha - self.hud_alpha) * lerp_t;
+
+        if self.audio.is_playing() && !self.config.visual_fx.low_power_mode {
+            self.vinyl_angle = (self.vinyl_angle + dt * 0.9) % std::f32::consts::TAU;
+        }
+        if self.config.show_visualizer && !self.config.visual_fx.low_power_mode {
+            let raw = self.audio.meter_bands();
+            for (dst, &src) in self.smoothed_bands.iter_mut().zip(raw.iter()) {
+                let speed = if src > *dst { 18.0 } else { 8.0 };
+                *dst += (src - *dst) * (dt * speed).clamp(0.0, 1.0);
+            }
+        } else {
+            self.smoothed_bands = [0.0; 8];
+        }
+
         // Full-bleed atmospheric background stage
         egui::CentralPanel::default()
-            .frame(Frame::NONE.fill(Color32::from_rgb(9, 11, 18)))
+            .frame(Frame::NONE.fill(Color32::from_rgb(14, 12, 18)))
             .show(ctx, |ui| {
                 let rect = ui.max_rect();
                 self.renderer.paint(
@@ -1088,100 +1307,54 @@ impl eframe::App for KissaApp {
                 );
             });
 
-        // Subtle top HUD pills
+        // Clean 3-zone Warm Jazz Kissa HUD
         if !self.hud_hidden {
-            // Left active timer pills
-            if self.focus_running || self.sleep_running {
-                egui::Area::new(egui::Id::new("kissa_top_left"))
-                    .anchor(Align2::LEFT_TOP, Vec2::new(16.0, 14.0))
-                    .order(egui::Order::Foreground)
-                    .show(ctx, |ui| {
-                        ui.horizontal(|ui| {
-                            if self.focus_running
-                                && hud_pill_btn(
-                                    ui,
-                                    &format!(
-                                        "● {} {}",
-                                        if self.focus_is_break {
-                                            "Break"
-                                        } else {
-                                            "Focus"
-                                        },
-                                        format_clock(self.focus_remaining_sec)
-                                    ),
-                                    Color32::from_rgb(56, 189, 248),
-                                )
-                            {
-                                self.active_panel = Some(ActivePanel::Builtin("focus".into()));
-                            }
-                            if self.sleep_running
-                                && hud_pill_btn(
-                                    ui,
-                                    &format!("● Sleep {}", format_clock(self.sleep_remaining_sec)),
-                                    Color32::from_rgb(167, 139, 250),
-                                )
-                            {
-                                self.active_panel = Some(ActivePanel::Builtin("sleep".into()));
-                            }
-                        });
-                    });
-            }
-
-            // Right utility pills: Plugins (G), Hide HUD (H), Fullscreen (F)
-            egui::Area::new(egui::Id::new("kissa_top_right"))
-                .anchor(Align2::RIGHT_TOP, Vec2::new(-16.0, 14.0))
-                .order(egui::Order::Foreground)
-                .show(ctx, |ui| {
-                    ui.horizontal(|ui| {
-                        if hud_pill_btn(
-                            ui,
-                            &format!("Plugins ({})", self.plugin_snap.dock_modules.len()),
-                            Color32::from_rgb(200, 210, 228),
-                        ) {
-                            self.toggle_plugin_manager();
-                        }
-                        if hud_pill_btn(ui, "Cinema", Color32::from_rgb(175, 185, 205)) {
-                            self.toggle_hud();
-                        }
-                        if hud_pill_btn(ui, "⛶", Color32::from_rgb(175, 185, 205)) {
-                            self.fullscreen = !self.fullscreen;
-                            ctx.send_viewport_cmd(ViewportCommand::Fullscreen(self.fullscreen));
-                        }
-                    });
-                });
-
-            // Floating popover
+            show_top_hud(ctx, self);
+            show_now_playing_overlay(ctx, self);
+            show_pinned_focus_widget(ctx, self);
             show_active_popover(ctx, self);
 
-            // Bottom frosted-glass control dock
-            let (mood, title, subtitle) = self.current_track_display();
-            let status_line = self.status_line();
             let active_mod_id = match &self.active_panel {
                 Some(ActivePanel::Builtin(id)) => Some(id.as_str()),
                 Some(ActivePanel::ExternalPlugin { module_id, .. }) => Some(module_id.as_str()),
                 _ => None,
             };
+            let active_sounds_count = self.config.ambience.values().filter(|&&v| v > 0.01).count();
+            let local_progress = if self.config.audio_source.kind == "local" {
+                Some(self.audio.local_progress())
+            } else {
+                None
+            };
+
             let dock_events = show_dock(
                 ctx,
                 &DockViewState {
-                    mood: &mood,
-                    title: &title,
-                    subtitle: &subtitle,
-                    status_line: &status_line,
                     playing: self.audio.is_playing(),
                     volume: self.config.volume,
                     muted: self.config.muted,
                     modules: &self.plugin_snap.dock_modules,
                     active_module_id: active_mod_id,
-                    scenes_dot: !self.config.active_scene_id.is_empty(),
-                    sounds_active: self.config.ambience.values().any(|&v| v > 0.01),
+                    active_sounds_count,
                     focus_active: self.focus_running,
                     sleep_active: self.sleep_running,
+                    hud_alpha: self.hud_alpha,
+                    meter_bands: self.smoothed_bands,
+                    show_visualizer: self.config.show_visualizer
+                        && !self.config.visual_fx.low_power_mode,
+                    compact_dock: self.config.compact_dock,
+                    more_tray_open: self.more_tray_open,
+                    local_progress,
                 },
             );
 
             if dock_events.toggle_play {
                 self.audio.toggle_play();
+            }
+            if dock_events.prev_clicked {
+                self.step_track(-1);
+            }
+            if dock_events.next_clicked {
+                self.step_track(1);
             }
             if dock_events.toggle_mute {
                 self.config.muted = !self.config.muted;
@@ -1197,49 +1370,44 @@ impl eframe::App for KissaApp {
                 self.audio.set_volume(v);
                 self.save_config();
             }
+            if let Some(secs) = dock_events.seek_secs {
+                self.audio.seek_local(secs);
+            }
             if let Some(m) = dock_events.clicked_module {
                 self.toggle_dock_module(&m);
             }
-            if dock_events.track_clicked {
-                if let Some(m) = self
-                    .plugin_snap
-                    .dock_modules
-                    .iter()
-                    .find(|m| m.id == "music")
-                    .cloned()
-                {
-                    self.toggle_dock_module(&m);
+            if dock_events.toggle_more_tray {
+                self.more_tray_open = !self.more_tray_open;
+                if self.more_tray_open {
+                    self.menu_open = false;
                 }
+            }
+            if dock_events.open_plugin_manager {
+                self.toggle_plugin_manager();
             }
         } else {
             egui::Area::new(egui::Id::new("kissa_restore_hud"))
-                .anchor(Align2::CENTER_BOTTOM, Vec2::new(0.0, -14.0))
+                .anchor(Align2::CENTER_BOTTOM, Vec2::new(0.0, -16.0))
                 .order(egui::Order::Foreground)
                 .show(ctx, |ui| {
-                    if hud_pill_btn(ui, "Show Controls (H)", Color32::from_rgb(190, 200, 220)) {
+                    if hud_pill_btn(ui, "Show Controls (H)", TEXT_SECONDARY) {
                         self.hud_hidden = false;
                     }
                 });
         }
 
+        show_drop_overlay(ctx);
+
         // Toast notification
         if let Some((msg, at)) = &self.toast_msg {
             if at.elapsed() < Duration::from_secs(3) {
                 egui::Area::new(egui::Id::new("kissa_toast"))
-                    .anchor(Align2::RIGHT_TOP, Vec2::new(-18.0, 56.0))
+                    .anchor(Align2::RIGHT_TOP, Vec2::new(-20.0, 58.0))
                     .order(egui::Order::Tooltip)
                     .show(ctx, |ui| {
-                        Frame::new()
-                            .fill(Color32::from_rgba_unmultiplied(15, 18, 28, 240))
-                            .stroke(Stroke::new(
-                                1.0,
-                                Color32::from_rgba_unmultiplied(255, 255, 255, 32),
-                            ))
-                            .corner_radius(CornerRadius::same(10))
-                            .inner_margin(Margin::symmetric(12, 8))
-                            .show(ui, |ui| {
-                                ui.label(RichText::new(msg).size(12.0).color(Color32::WHITE));
-                            });
+                        elevated_glass_frame(11, Margin::symmetric(12, 8)).show(ui, |ui| {
+                            ui.label(body(msg, 12.0, TEXT_PRIMARY));
+                        });
                     });
             } else {
                 self.toast_msg = None;
@@ -1280,6 +1448,8 @@ impl eframe::App for KissaApp {
         let minimized = ctx.input(|i| i.viewport().minimized.unwrap_or(false));
         if minimized && self.config.visual_fx.pause_when_hidden {
             ctx.request_repaint_after(Duration::from_millis(500));
+        } else if self.config.visual_fx.low_power_mode {
+            ctx.request_repaint_after(Duration::from_millis(1000 / 15));
         } else {
             let fps = self.config.visual_fx.fps_cap.clamp(12, 60);
             ctx.request_repaint_after(Duration::from_millis((1000 / fps) as u64));
@@ -1289,29 +1459,12 @@ impl eframe::App for KissaApp {
 
 fn hud_pill_btn(ui: &mut egui::Ui, label: &str, color: Color32) -> bool {
     ui.scope(|ui| {
-        ui.spacing_mut().button_padding = Vec2::new(10.0, 4.0);
+        ui.spacing_mut().button_padding = Vec2::new(11.0, 5.0);
         let btn = egui::Button::new(RichText::new(label).size(11.5).color(color))
-            .fill(Color32::from_rgba_unmultiplied(12, 13, 20, 185))
-            .stroke(Stroke::new(
-                1.0,
-                Color32::from_rgba_unmultiplied(255, 255, 255, 26),
-            ))
+            .fill(GLASS_SURFACE)
+            .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
             .corner_radius(CornerRadius::same(99));
         ui.add(btn).clicked()
     })
     .inner
-}
-
-fn apply_kissa_theme(ctx: &egui::Context) {
-    let mut visuals = egui::Visuals::dark();
-    visuals.window_fill = Color32::from_rgb(14, 15, 22);
-    visuals.panel_fill = Color32::from_rgb(9, 11, 18);
-    visuals.widgets.noninteractive.bg_fill = Color32::from_rgba_unmultiplied(255, 255, 255, 10);
-    visuals.widgets.inactive.bg_fill = Color32::from_rgba_unmultiplied(255, 255, 255, 18);
-    visuals.widgets.inactive.weak_bg_fill = Color32::from_rgba_unmultiplied(255, 255, 255, 14);
-    visuals.widgets.hovered.bg_fill = Color32::from_rgba_unmultiplied(255, 255, 255, 34);
-    visuals.widgets.active.bg_fill = Color32::from_rgba_unmultiplied(125, 211, 252, 68);
-    visuals.selection.bg_fill = Color32::from_rgba_unmultiplied(56, 189, 248, 65);
-    visuals.selection.stroke = Stroke::new(1.0, Color32::from_rgb(125, 211, 252));
-    ctx.set_visuals(visuals);
 }
