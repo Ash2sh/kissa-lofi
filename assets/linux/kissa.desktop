@@ -1,0 +1,12 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Kissa
+GenericName=Lofi Music Player
+Comment=Whisper-quiet, offline-first pure-Rust lofi desktop café
+Exec=kissa
+Icon=kissa
+Terminal=false
+Categories=AudioVideo;Audio;Player;Music;
+Keywords=lofi;music;ambient;rain;focus;pomodoro;
+StartupWMClass=kissa

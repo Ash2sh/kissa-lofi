@@ -23,15 +23,20 @@ Instructions and architectural invariants for AI coding agents and contributors 
 ├── AGENTS.md                   # Agent & contributor guide (this file)
 ├── README.md                   # User-facing documentation
 ├── Cargo.toml                  # Single pure-Rust crate (eframe/egui glow, cpal, symphonia, wasmi, image, rfd, chrono)
+├── build.rs                    # Windows .ico application resource embedding via winresource
+├── scripts/
+│   └── generate-icons.py       # Reproducible pure-vector SVG -> PNG/ICO/ICNS generator
 ├── assets/
 │   ├── fonts/                  # Embedded SIL OFL static fonts (Plus Jakarta Sans & JetBrains Mono)
-│   ├── kissa-icon.png          # Embedded window & README app icon
+│   ├── icons/                  # Canonical kissa.svg, kissa.ico, kissa.icns, & Linux hicolor/ PNGs
+│   ├── linux/kissa.desktop     # Linux desktop entry matching StartupWMClass/app_id "kissa"
+│   ├── kissa-icon.png          # 512x512 README & showcase app icon
 │   └── preview.png             # App preview screenshot
 ├── plugins/
 │   ├── README.md               # WebAssembly Plugin ABI v1 specification
 │   └── rainy-lo-fi-warmth.wat  # Example community WebAssembly Text (.wat) plugin
 └── src/
-    ├── main.rs                 # Native eframe/egui entrypoint, embedded window icon, CLI flags
+    ├── main.rs                 # Native eframe/egui entrypoint, 128x128 embedded window icon, CLI flags
     ├── models.rs               # Serde camelCase state models, DockTier, stations, ambience mixes & presets, plugin contracts
     ├── storage.rs              # Local directory management, JSON persistence, WalkDir scanner, curated scenes
     ├── video.rs                # Photo decoder (image) & single-buffer streaming ffmpeg local video renderer
