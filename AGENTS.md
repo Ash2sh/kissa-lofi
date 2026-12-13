@@ -14,6 +14,7 @@ Instructions and architectural invariants for AI coding agents and contributors 
 3. **Local-First & Private:** All configs, scenes, listening history, focus checklists, music libraries, visual assets, and plugins stay strictly on disk inside the OS app data directory (`dirs::data_dir()/kissa`) or explicit user-selected directories. Never add telemetry or mandatory cloud dependencies.
 4. **Unified Dock & Plugin Trait Architecture:** All 10 core dock buttons (`EQ`, `Music`, `Visuals`, `Sounds`, `Scenes`, `History`, `Share`, `Keys`, `Focus`, `Sleep`) and all external WebAssembly (`.wasm` / `.wat`) modules implement the unified `LofiPlugin` trait (`src/plugins/mod.rs`). Never hardcode the dock module list in the UI or mix plugin management into `Scenes`; the bottom dock is built dynamically from `PluginRegistrySnapshot.dock_modules`, and plugins are managed in the dedicated **Plugin Manager** (`G`).
 5. **Safe Media Handling:** Keep local audio/video decoding bounded in memory, spawn background subprocesses (`ffmpeg`/`ffprobe`) with `CREATE_NO_WINDOW` on Windows, and cleanly terminate child processes on exit or background switch.
+6. **Mandatory Pre-Commit Version Bump:** Before creating **any** commit on `main`, always bump `version` in `Cargo.toml` (and sync `Cargo.lock` via `cargo check` or `cargo test`) following SemVer: increment the prerelease counter for incremental fixes/docs/chores (`0.3.0-beta.1` → `0.3.0-beta.2`), bump the minor beta for major roadmap feature packs (`0.4.0-beta.1`), and graduate to `1.0.0` when the `v1.0.0` roadmap completes.
 
 ---
 
@@ -100,6 +101,7 @@ cargo build --release
 ```
 
 Before committing any change, verify:
-1. `cargo test` passes all tests with 0 warnings.
-2. `cargo build --release` succeeds cleanly.
-3. No runtime panics or memory growth during video + audio playback.
+1. Bump `version` in `Cargo.toml` (and refresh `Cargo.lock`) per the Mandatory Pre-Commit Version Bump rule.
+2. `cargo test` passes all tests with 0 warnings.
+3. `cargo build --release` succeeds cleanly.
+4. No runtime panics or memory growth during video + audio playback.

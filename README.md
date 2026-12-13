@@ -9,7 +9,7 @@
 *Warm beats, rain & fireplace soundscapes, cozy animated rooms or your own wallpapers, and built-in focus & sleep timers — free, private, and 100% offline.*
 
 [![CI](https://github.com/Ash2sh/kissa-lofi/actions/workflows/ci.yml/badge.svg)](https://github.com/Ash2sh/kissa-lofi/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/tag/Ash2sh/kissa-lofi?label=alpha&color=7c3aed&style=flat)](https://github.com/Ash2sh/kissa-lofi/tags)
+[![Release](https://img.shields.io/github/v/tag/Ash2sh/kissa-lofi?label=beta&color=7c3aed&style=flat)](https://github.com/Ash2sh/kissa-lofi/tags)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22c55e?style=flat)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-f4a950?style=flat)](#getting-started)
 
@@ -61,7 +61,7 @@ Once Kissa is open, just **drag and drop files onto the window**:
 
 ## Getting Started
 
-> **Early Alpha:** One-click installers for Windows, macOS, and Linux are coming on the Roadmap. Until the first packaged release is ready, you can run Kissa locally in three commands using the free [Rust installer](https://rustup.rs/).
+> **Beta:** One-click installers for Windows, macOS, and Linux are coming on the Roadmap. Until the first packaged release is ready, you can run Kissa locally in three commands using the free [Rust installer](https://rustup.rs/).
 
 ```bash
 git clone https://github.com/Ash2sh/kissa-lofi.git
