@@ -234,6 +234,8 @@ pub struct AppConfig {
     pub extra_sound_files: Vec<String>,
     #[serde(default)]
     pub prefer_synth_stations: bool,
+    #[serde(default)]
+    pub prefer_vector_rooms: bool,
 }
 
 impl Default for AppConfig {
@@ -280,6 +282,7 @@ impl Default for AppConfig {
             custom_ambience: HashMap::new(),
             extra_sound_files: Vec::new(),
             prefer_synth_stations: false,
+            prefer_vector_rooms: false,
         }
     }
 }
@@ -704,5 +707,6 @@ mod tests {
         assert!(cfg.custom_ambience.is_empty());
         assert!(cfg.extra_sound_files.is_empty());
         assert!(!cfg.prefer_synth_stations);
+        assert!(!cfg.prefer_vector_rooms);
     }
 }

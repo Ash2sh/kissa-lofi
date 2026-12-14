@@ -183,12 +183,14 @@ impl SceneRenderer {
             fx.rain_overlay
         };
 
-        if source.kind != "canvas" {
-            if let Some(tex) = media.texture() {
-                paint_cover_texture(painter, rect, tex);
-            } else {
-                painter.rect_filled(rect, 0.0, Color32::from_rgb(9, 11, 18));
+        if let Some(tex) = media.texture() {
+            let ambient_motion = source.kind == "canvas" && !fx.low_power_mode;
+            paint_cover_texture_animated(painter, rect, tex, self.elapsed, ambient_motion);
+            if active_rain > 0.01 {
+                self.paint_rain(painter, rect, dt, active_rain, rect.left(), rect.right());
             }
+        } else if source.kind != "canvas" {
+            painter.rect_filled(rect, 0.0, Color32::from_rgb(9, 11, 18));
             if active_rain > 0.01 {
                 self.paint_rain(painter, rect, dt, active_rain, rect.left(), rect.right());
             }
@@ -948,22 +950,46 @@ fn paint_soft_vignette(painter: &Painter, rect: Rect, strength: f32) {
     );
 }
 
-fn paint_cover_texture(painter: &Painter, rect: Rect, tex: &egui::TextureHandle) {
+fn paint_cover_texture_animated(
+    painter: &Painter,
+    rect: Rect,
+    tex: &egui::TextureHandle,
+    elapsed: f32,
+    ambient_motion: bool,
+) {
     let tex_size = tex.size_vec2();
     if tex_size.x <= 0.0 || tex_size.y <= 0.0 {
         return;
     }
     let rect_aspect = rect.width() / rect.height().max(1.0);
     let tex_aspect = tex_size.x / tex_size.y;
-    let uv = if rect_aspect > tex_aspect {
+    let (u_min, u_max, v_min, v_max) = if rect_aspect > tex_aspect {
         let crop_h = tex_aspect / rect_aspect;
         let pad = (1.0 - crop_h) * 0.5;
-        Rect::from_min_max(Pos2::new(0.0, pad), Pos2::new(1.0, 1.0 - pad))
+        (0.0, 1.0, pad, 1.0 - pad)
     } else {
         let crop_w = rect_aspect / tex_aspect;
         let pad = (1.0 - crop_w) * 0.5;
-        Rect::from_min_max(Pos2::new(pad, 0.0), Pos2::new(1.0 - pad, 1.0))
+        (pad, 1.0 - pad, 0.0, 1.0)
     };
+
+    let uv = if ambient_motion {
+        // Gentle Ken Burns breathing (zoom 1.002..1.022 + slow pan within safe bounds)
+        let zoom = 1.012 + 0.010 * (elapsed * 0.14).sin();
+        let w_uv = (u_max - u_min) / zoom;
+        let h_uv = (v_max - v_min) / zoom;
+        let slack_u = (u_max - u_min) - w_uv;
+        let slack_v = (v_max - v_min) - h_uv;
+        let cu = (u_min + u_max) * 0.5 + 0.35 * slack_u * (elapsed * 0.09).sin();
+        let cv = (v_min + v_max) * 0.5 + 0.35 * slack_v * (elapsed * 0.07).cos();
+        Rect::from_min_max(
+            Pos2::new((cu - w_uv * 0.5).max(0.0), (cv - h_uv * 0.5).max(0.0)),
+            Pos2::new((cu + w_uv * 0.5).min(1.0), (cv + h_uv * 0.5).min(1.0)),
+        )
+    } else {
+        Rect::from_min_max(Pos2::new(u_min, v_min), Pos2::new(u_max, v_max))
+    };
+
     painter.image(tex.id(), rect, uv, Color32::WHITE);
     let _ = CornerRadius::ZERO;
 }

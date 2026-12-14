@@ -3,7 +3,7 @@ use crate::models::{
     builtin_eq_presets, eq_preset_description, scene_paired_sounds, EqPreset, PluginKind,
     PluginWidget, AMBIENT_CHANNELS, AMBIENT_MIX_PRESETS, BUILTIN_STATIONS,
 };
-use crate::packs::DOWNLOADABLE_PACKS;
+use crate::packs::{DOWNLOADABLE_PACKS, DOWNLOADABLE_VISUAL_PACKS};
 use crate::storage::now_unix;
 use crate::ui::icons::{
     paint_ambient_icon, paint_close, paint_dock_icon, paint_next, paint_pin, paint_prev,
@@ -1035,28 +1035,84 @@ fn render_music(ui: &mut Ui, app: &mut KissaApp) {
 
 // --- 3. Visuals ---
 fn render_visuals(ui: &mut Ui, app: &mut KissaApp) {
-    let local_lbl = format!("Local Media ({})", app.library.visuals.len());
+    let local_lbl = format!("Local ({})", app.library.visuals.len());
     segmented_tabs(
         ui,
         &mut app.visuals_tab,
-        &["Canvas Rooms", &local_lbl, "Atmosphere & Power"],
+        &["Rooms", "Scene Packs", &local_lbl, "FX & Power"],
     );
     ui.add_space(8.0);
 
     if app.visuals_tab == 0 {
+        app.ensure_room_thumbnails(ui.ctx());
+
+        ui.horizontal(|ui| {
+            ui.label(body(
+                "Illustrated warm kissa rooms with living overlays",
+                11.0,
+                TEXT_SECONDARY,
+            ));
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let mut vector_on = app.config.prefer_vector_rooms;
+                if pill_toggle(ui, &mut vector_on)
+                    .on_hover_text(
+                        "Switch between illustrated .webp rooms and procedural GPU vector rooms",
+                    )
+                    .changed()
+                {
+                    app.set_prefer_vector_rooms(vector_on);
+                }
+                ui.label(body("Vector Mode", 11.0, TEXT_SECONDARY));
+            });
+        });
+        ui.add_space(6.0);
+
         for chunk in BUILTIN_CANVAS_SCENES.chunks(2) {
             ui.columns(2, |cols| {
                 for (i, sc) in chunk.iter().enumerate() {
                     let active =
                         app.config.visual.kind == "canvas" && app.config.visual.id == sc.id;
                     let paired = scene_paired_sounds(sc.id);
+                    let thumb_opt = if !app.config.prefer_vector_rooms {
+                        app.room_thumbs.get(sc.id)
+                    } else {
+                        None
+                    };
                     let resp = card_frame(active)
                         .show(&mut cols[i], |ui| {
+                            let preview_h = if thumb_opt.is_some() { 64.0 } else { 26.0 };
                             let (bar_r, _) = ui.allocate_exact_size(
-                                Vec2::new(ui.available_width(), 26.0),
+                                Vec2::new(ui.available_width(), preview_h),
                                 Sense::hover(),
                             );
-                            paint_two_stop_swatch(ui.painter(), bar_r, sc.swatch[0], sc.swatch[1]);
+                            if let Some(tex) = thumb_opt {
+                                ui.painter().image(
+                                    tex.id(),
+                                    bar_r,
+                                    Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+                                    Color32::WHITE,
+                                );
+                                ui.painter().rect_stroke(
+                                    bar_r,
+                                    CornerRadius::same(6),
+                                    Stroke::new(
+                                        1.0_f32,
+                                        if active {
+                                            ACCENT_AMBER_BORDER
+                                        } else {
+                                            BORDER_SUBTLE
+                                        },
+                                    ),
+                                    egui::StrokeKind::Inside,
+                                );
+                            } else {
+                                paint_two_stop_swatch(
+                                    ui.painter(),
+                                    bar_r,
+                                    sc.swatch[0],
+                                    sc.swatch[1],
+                                );
+                            }
                             ui.add_space(4.0);
                             ui.horizontal(|ui| {
                                 ui.label(semibold(sc.name, 12.2, TEXT_PRIMARY));
@@ -1089,6 +1145,175 @@ fn render_visuals(ui: &mut Ui, app: &mut KissaApp) {
             ui.add_space(6.0);
         }
     } else if app.visuals_tab == 1 {
+        if !app.has_ffmpeg {
+            card_frame(false).show(ui, |ui| {
+                ui.label(body(
+                    "FFmpeg was not detected on PATH — illustrated .webp rooms and photos work without it, while looping .webm / .ogv / .mp4 video packs require FFmpeg.",
+                    11.0,
+                    ACCENT_AMBER_LIGHT,
+                ));
+            });
+            ui.add_space(6.0);
+        }
+
+        let vpacks = app.visual_packs.clone();
+        section_label(
+            ui,
+            &format!("Installed Video Scene Packs ({})", vpacks.len()),
+        );
+        ui.add_space(4.0);
+
+        if vpacks.is_empty() {
+            card_frame(false).show(ui, |ui| {
+                ui.label(body(
+                    "No downloadable video packs installed yet. Pick a curated looping pack below or switch to Rooms.",
+                    11.2,
+                    TEXT_SECONDARY,
+                ));
+            });
+            ui.add_space(6.0);
+        } else {
+            for pack in &vpacks {
+                card_frame(false).show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(semibold(&pack.name, 12.4, TEXT_PRIMARY))
+                            .on_hover_text(pack.dir.display().to_string());
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if action_btn(ui, "Remove", false).clicked() {
+                                app.delete_visual_pack(&pack.id);
+                            }
+                            ui.label(mono(
+                                format!("Installed · {}", pack.license),
+                                10.2,
+                                ACCENT_AMBER_LIGHT,
+                            ));
+                        });
+                    });
+                    ui.label(body(&pack.description, 10.8, TEXT_SECONDARY));
+                    ui.add_space(4.0);
+                    for item in &pack.items {
+                        let is_playing = app.config.visual.kind == "video"
+                            && app.config.visual.id == item.file_path.to_string_lossy();
+                        let row_resp = card_frame(is_playing)
+                            .show(ui, |ui| {
+                                ui.horizontal(|ui| {
+                                    ui.label(semibold(&item.title, 11.6, TEXT_PRIMARY));
+                                    ui.label(body(
+                                        format!("— {} · {}", item.author, item.license),
+                                        10.5,
+                                        TEXT_SECONDARY,
+                                    ));
+                                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                        ui.hyperlink_to(
+                                            mono("Source ↗", 9.8, TEXT_MUTED),
+                                            &item.source_url,
+                                        )
+                                        .on_hover_text(&item.source_url);
+                                        ui.label(mono(
+                                            if is_playing { "ACTIVE" } else { "SET" },
+                                            10.0,
+                                            if is_playing {
+                                                ACCENT_AMBER_LIGHT
+                                            } else {
+                                                TEXT_MUTED
+                                            },
+                                        ));
+                                    });
+                                });
+                            })
+                            .response
+                            .interact(Sense::click())
+                            .on_hover_text(format!(
+                                "Pack: {} · ID: {} · Paired room: {}\nSource ({}): {}",
+                                item.pack_id,
+                                item.id,
+                                item.paired_room_id,
+                                item.license,
+                                item.source_url
+                            ));
+                        if row_resp.clicked() {
+                            app.select_curated_visual(item);
+                        }
+                        ui.add_space(3.0);
+                    }
+                });
+                ui.add_space(6.0);
+            }
+        }
+
+        ui.add_space(4.0);
+        section_label(ui, "Downloadable CC0 / CC-BY Video Scene Packs");
+        ui.add_space(4.0);
+
+        let dl = app.pack_downloader.progress();
+        for spec in DOWNLOADABLE_VISUAL_PACKS {
+            let is_installed = vpacks.iter().any(|p| p.id == spec.id);
+            let is_downloading = dl.active_pack_id.as_deref() == Some(spec.id);
+
+            card_frame(is_installed).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(semibold(spec.name, 12.2, TEXT_PRIMARY));
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        ui.label(mono(
+                            format!(
+                                "{} scenes · {} · {}",
+                                spec.items.len(),
+                                spec.approx_mb,
+                                spec.license
+                            ),
+                            10.2,
+                            TEXT_MUTED,
+                        ));
+                    });
+                });
+                ui.label(body(spec.description, 10.8, TEXT_SECONDARY));
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    if is_downloading {
+                        ui.label(body(
+                            format!(
+                                "{} ({}/{})",
+                                dl.status_label, dl.track_index, dl.total_tracks
+                            ),
+                            10.8,
+                            ACCENT_AMBER_LIGHT,
+                        ));
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if action_btn(ui, "Cancel", false).clicked() {
+                                app.cancel_pack_download();
+                            }
+                        });
+                    } else if is_installed {
+                        ui.label(mono("Installed locally", 10.5, ACCENT_AMBER_LIGHT));
+                    } else {
+                        ui.add_enabled_ui(dl.active_pack_id.is_none(), |ui| {
+                            if action_btn(ui, "Download Pack", true).clicked() {
+                                app.start_visual_pack_download(spec.id);
+                            }
+                        });
+                    }
+                });
+            });
+            ui.add_space(6.0);
+        }
+
+        ui.horizontal(|ui| {
+            ui.label(body(
+                "Wikimedia Commons video attributions listed in CREDITS.md.",
+                10.5,
+                TEXT_MUTED,
+            ));
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if action_btn(ui, "Rescan Packs", false).clicked() {
+                    app.reload_visual_packs();
+                    app.toast(format!(
+                        "Loaded {} video scene packs",
+                        app.visual_packs.len()
+                    ));
+                }
+            });
+        });
+    } else if app.visuals_tab == 2 {
         ui.horizontal_wrapped(|ui| {
             if action_btn(ui, "+ Photo / Video", true).clicked() {
                 app.pick_local_files("visuals");

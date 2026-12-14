@@ -10,7 +10,7 @@ use walkdir::WalkDir;
 
 const AUDIO_EXTS: &[&str] = &["mp3", "wav", "flac", "ogg", "m4a", "aac"];
 const IMAGE_EXTS: &[&str] = &["jpg", "jpeg", "png", "webp", "gif", "bmp"];
-const VIDEO_EXTS: &[&str] = &["mp4", "webm", "mov", "m4v", "mkv"];
+const VIDEO_EXTS: &[&str] = &["mp4", "webm", "mov", "m4v", "mkv", "ogv"];
 
 pub struct LocalStorage {
     pub app_data_dir: PathBuf,
@@ -19,6 +19,7 @@ pub struct LocalStorage {
     pub sounds_dir: PathBuf,
     pub plugins_dir: PathBuf,
     pub packs_dir: PathBuf,
+    pub visual_packs_dir: PathBuf,
 }
 
 impl LocalStorage {
@@ -34,6 +35,7 @@ impl LocalStorage {
         let sounds_dir = app_data_dir.join("sounds");
         let plugins_dir = app_data_dir.join("plugins");
         let packs_dir = app_data_dir.join("packs");
+        let visual_packs_dir = app_data_dir.join("visual_packs");
 
         for dir in [
             &app_data_dir,
@@ -42,6 +44,7 @@ impl LocalStorage {
             &sounds_dir,
             &plugins_dir,
             &packs_dir,
+            &visual_packs_dir,
         ] {
             fs::create_dir_all(dir)
                 .map_err(|e| format!("Failed to create directory {}: {e}", dir.display()))?;
@@ -54,6 +57,7 @@ impl LocalStorage {
             sounds_dir,
             plugins_dir,
             packs_dir,
+            visual_packs_dir,
         })
     }
 

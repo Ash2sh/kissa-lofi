@@ -14,7 +14,9 @@ use crate::models::{
     BUILTIN_STATIONS,
 };
 use crate::packs::{
-    discover_packs, remove_user_pack, tracks_for_station, CuratedTrack, LoadedPack, PackDownloader,
+    discover_packs, discover_visual_packs, ffmpeg_available, remove_user_pack, remove_visual_pack,
+    resolve_illustrated_room, tracks_for_station, CuratedTrack, CuratedVisual, LoadedPack,
+    LoadedVisualPack, PackDownloader,
 };
 use crate::plugins::{PluginEvent, PluginManager};
 use crate::storage::{classify_media_path, now_unix, strip_windows_verbatim_prefix, LocalStorage};
@@ -70,6 +72,9 @@ pub struct KissaApp {
     pub config: AppConfig,
     pub library: LibrarySnapshot,
     pub packs: Vec<LoadedPack>,
+    pub visual_packs: Vec<LoadedVisualPack>,
+    pub room_thumbs: HashMap<String, egui::TextureHandle>,
+    pub has_ffmpeg: bool,
     pub active_curated_track: Option<CuratedTrack>,
     pub station_track_idx: HashMap<String, usize>,
     pub pack_downloader: PackDownloader,
@@ -137,6 +142,8 @@ impl KissaApp {
         let history = storage.load_history();
         let library = storage.scan_library(&config);
         let packs = discover_packs(&storage.packs_dir);
+        let visual_packs = discover_visual_packs(&storage.visual_packs_dir);
+        let has_ffmpeg = ffmpeg_available();
         let mut active_curated_track = None;
 
         let _ = PluginManager::ensure_starter_wasm_plugins(&storage.plugins_dir);
@@ -209,6 +216,9 @@ impl KissaApp {
             config,
             library,
             packs,
+            visual_packs,
+            room_thumbs: HashMap::new(),
+            has_ffmpeg,
             active_curated_track,
             station_track_idx: HashMap::new(),
             pack_downloader: PackDownloader::new(),
@@ -680,14 +690,102 @@ impl KissaApp {
     }
 
     pub fn select_canvas_scene(&mut self, id: &str, name: &str) {
-        self.media.clear();
         self.config.visual = VisualSource {
             kind: "canvas".to_string(),
             id: id.to_string(),
             label: name.to_string(),
         };
+        self.pending_visual_init = true;
         self.save_config();
         self.toast(format!("Background: {name}"));
+    }
+
+    pub fn ensure_room_thumbnails(&mut self, ctx: &egui::Context) {
+        if self.config.prefer_vector_rooms {
+            return;
+        }
+        for sc in BUILTIN_CANVAS_SCENES {
+            if self.room_thumbs.contains_key(sc.id) {
+                continue;
+            }
+            if let Some(path) = resolve_illustrated_room(sc.id) {
+                if let Ok(img) = image::open(&path) {
+                    let thumb = img.thumbnail(160, 90).to_rgba8();
+                    let size = [thumb.width() as usize, thumb.height() as usize];
+                    let color_img = egui::ColorImage::from_rgba_unmultiplied(size, thumb.as_raw());
+                    let tex = ctx.load_texture(
+                        format!("kissa-room-thumb-{}", sc.id),
+                        color_img,
+                        egui::TextureOptions::LINEAR,
+                    );
+                    self.room_thumbs.insert(sc.id.to_string(), tex);
+                }
+            }
+        }
+    }
+
+    pub fn set_prefer_vector_rooms(&mut self, prefer: bool) {
+        self.config.prefer_vector_rooms = prefer;
+        self.save_config();
+        if self.config.visual.kind == "canvas" {
+            self.pending_visual_init = true;
+        }
+        self.toast(if prefer {
+            "Vector Canvas Mode enabled"
+        } else {
+            "Illustrated .webp Rooms enabled"
+        });
+    }
+
+    pub fn reload_visual_packs(&mut self) {
+        self.visual_packs = discover_visual_packs(&self.storage.visual_packs_dir);
+    }
+
+    pub fn start_visual_pack_download(&mut self, pack_id: &str) {
+        match self
+            .pack_downloader
+            .start_visual_download(pack_id, self.storage.visual_packs_dir.clone())
+        {
+            Ok(()) => self.toast("Downloading video scene pack..."),
+            Err(e) => self.toast(e),
+        }
+    }
+
+    pub fn delete_visual_pack(&mut self, pack_id: &str) {
+        let playing_removed = self
+            .visual_packs
+            .iter()
+            .find(|p| p.id == pack_id)
+            .map(|p| {
+                p.items
+                    .iter()
+                    .any(|it| it.file_path.to_string_lossy() == self.config.visual.id)
+            })
+            .unwrap_or(false);
+        match remove_visual_pack(&self.storage.visual_packs_dir, pack_id) {
+            Ok(()) => {
+                self.reload_visual_packs();
+                if playing_removed {
+                    self.select_canvas_scene(
+                        BUILTIN_CANVAS_SCENES[0].id,
+                        BUILTIN_CANVAS_SCENES[0].name,
+                    );
+                }
+                self.toast("Removed video scene pack");
+            }
+            Err(e) => self.toast(e),
+        }
+    }
+
+    pub fn select_curated_visual(&mut self, item: &CuratedVisual) {
+        self.config.visual = VisualSource {
+            kind: "video".to_string(),
+            id: item.file_path.to_string_lossy().to_string(),
+            label: item.title.clone(),
+        };
+        self.pending_visual_init = true;
+        self.save_config();
+        self.toast(format!("Background: {}", item.title));
     }
 
     pub fn select_local_visual(&mut self, item: &MediaItem) {
@@ -708,12 +806,18 @@ impl KissaApp {
     pub fn cycle_visual(&mut self, delta: isize) {
         enum Entry<'a> {
             Canvas(&'static str, &'static str),
+            VisualPack(&'a CuratedVisual),
             Local(&'a MediaItem),
         }
         let mut items: Vec<Entry<'_>> = BUILTIN_CANVAS_SCENES
             .iter()
             .map(|s| Entry::Canvas(s.id, s.name))
             .collect();
+        for pack in &self.visual_packs {
+            for v in &pack.items {
+                items.push(Entry::VisualPack(v));
+            }
+        }
         for v in &self.library.visuals {
             items.push(Entry::Local(v));
         }
@@ -726,12 +830,17 @@ impl KissaApp {
                 Entry::Canvas(id, _) => {
                     self.config.visual.kind == "canvas" && self.config.visual.id == *id
                 }
+                Entry::VisualPack(v) => self.config.visual.id == v.file_path.to_string_lossy(),
                 Entry::Local(m) => self.config.visual.id == m.file_path,
             })
             .unwrap_or(0);
         let next = (cur as isize + delta).rem_euclid(items.len() as isize) as usize;
         match &items[next] {
             Entry::Canvas(id, name) => self.select_canvas_scene(id, name),
+            Entry::VisualPack(v) => {
+                let cloned = (*v).clone();
+                self.select_curated_visual(&cloned);
+            }
             Entry::Local(item) => {
                 let cloned = (*item).clone();
                 self.select_local_visual(&cloned);
@@ -765,6 +874,16 @@ impl KissaApp {
                 if let Err(e) = self.media.load_image(ctx, &path) {
                     self.toast(e);
                 }
+            }
+            "canvas" => {
+                if !self.config.prefer_vector_rooms {
+                    if let Some(room_path) = resolve_illustrated_room(&self.config.visual.id) {
+                        if self.media.load_image(ctx, &room_path).is_ok() {
+                            return;
+                        }
+                    }
+                }
+                self.media.clear();
             }
             _ => self.media.clear(),
         }
@@ -1517,6 +1636,7 @@ impl KissaApp {
             match done {
                 Ok(msg) => {
                     self.reload_packs();
+                    self.reload_visual_packs();
                     if self.config.audio_source.kind == "station"
                         && !self.config.prefer_synth_stations
                         && self.active_curated_track.is_none()

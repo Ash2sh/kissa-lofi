@@ -225,20 +225,187 @@ pub const DOWNLOADABLE_PACKS: &[DownloadablePackSpec] = &[
     },
 ];
 
-fn bundled_pack_roots() -> Vec<PathBuf> {
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VisualPackManifest {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub license: String,
+    pub items: Vec<VisualPackEntry>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VisualPackEntry {
+    pub id: String,
+    pub title: String,
+    pub author: String,
+    pub file: String,
+    pub license: String,
+    pub source_url: String,
+    pub paired_room_id: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct CuratedVisual {
+    pub id: String,
+    pub pack_id: String,
+    pub title: String,
+    pub author: String,
+    pub file_path: PathBuf,
+    pub license: String,
+    pub source_url: String,
+    pub paired_room_id: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct LoadedVisualPack {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub license: String,
+    pub dir: PathBuf,
+    pub items: Vec<CuratedVisual>,
+}
+
+#[derive(Debug, Clone)]
+pub struct DownloadableVisualSpec {
+    pub id: &'static str,
+    pub title: &'static str,
+    pub author: &'static str,
+    pub file: &'static str,
+    pub license: &'static str,
+    pub source_url: &'static str,
+    pub download_url: &'static str,
+    pub paired_room_id: &'static str,
+}
+
+#[derive(Debug, Clone)]
+pub struct DownloadableVisualPackSpec {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub description: &'static str,
+    pub license: &'static str,
+    pub approx_mb: &'static str,
+    pub items: &'static [DownloadableVisualSpec],
+}
+
+pub const DOWNLOADABLE_VISUAL_PACKS: &[DownloadableVisualPackSpec] = &[
+    DownloadableVisualPackSpec {
+        id: "night-rain-and-stars",
+        name: "Night Rain & Starlight Loops",
+        description: "Four widescreen HD rain & starry night sky video loops from Wikimedia Commons (CC0 / Public Domain / CC BY 4.0).",
+        license: "CC0 / CC BY 4.0",
+        approx_mb: "~22 MB",
+        items: &[
+            DownloadableVisualSpec {
+                id: "vid-night-city-rain",
+                title: "Night City Raindrops",
+                author: "slavikfi (Vjatseslav Robtsenkov)",
+                file: "night_city_raindrops.webm",
+                license: "CC0 1.0",
+                source_url: "https://commons.wikimedia.org/wiki/File:Raindrops_against_the_window_in_the_night_city,_Las_Palmas.webm",
+                download_url: "https://upload.wikimedia.org/wikipedia/commons/9/95/Raindrops_against_the_window_in_the_night_city%2C_Las_Palmas.webm",
+                paired_room_id: "rainy-window-cat",
+            },
+            DownloadableVisualSpec {
+                id: "vid-tokyo-spring-rain",
+                title: "Tokyo Spring Rain",
+                author: "Fumikas Sagisavas",
+                file: "tokyo_spring_rain.webm",
+                license: "CC BY 4.0",
+                source_url: "https://commons.wikimedia.org/wiki/File:Heavy_rain_in_early_spring_in_Tokyo.webm",
+                download_url: "https://upload.wikimedia.org/wikipedia/commons/5/5c/Heavy_rain_in_early_spring_in_Tokyo.webm",
+                paired_room_id: "neon-rain-skyline",
+            },
+            DownloadableVisualSpec {
+                id: "vid-milky-way-sky",
+                title: "Milky Way Night Sky",
+                author: "Joshua Tree National Park",
+                file: "milky_way_night_sky.webm",
+                license: "Public Domain",
+                source_url: "https://commons.wikimedia.org/wiki/File:Milky_Way_over_a_Joshua_tree_(30865856965).webm",
+                download_url: "https://upload.wikimedia.org/wikipedia/commons/9/92/Milky_Way_over_a_Joshua_tree_%2830865856965%29.webm",
+                paired_room_id: "midnight-starlight",
+            },
+            DownloadableVisualSpec {
+                id: "vid-stars-clouds",
+                title: "Stars & Drifting Clouds",
+                author: "Joshua Tree National Park",
+                file: "stars_and_clouds.webm",
+                license: "Public Domain",
+                source_url: "https://commons.wikimedia.org/wiki/File:Stars_and_Clouds_Over_Headstone_Rock_(30230087163).webm",
+                download_url: "https://upload.wikimedia.org/wikipedia/commons/1/12/Stars_and_Clouds_Over_Headstone_Rock_%2830230087163%29.webm",
+                paired_room_id: "midnight-starlight",
+            },
+        ],
+    },
+    DownloadableVisualPackSpec {
+        id: "cozy-nature-loops",
+        name: "Hearth, Snow & Ocean Loops",
+        description: "Four widescreen HD snowfall, ocean waves, dusk clouds, and fireplace loops from Wikimedia Commons (CC0 / CC BY).",
+        license: "CC0 / CC BY",
+        approx_mb: "~42 MB",
+        items: &[
+            DownloadableVisualSpec {
+                id: "vid-snow-streetlamp",
+                title: "Snowfall Under Streetlamp",
+                author: "W.carter",
+                file: "snowfall_streetlamp.webm",
+                license: "CC BY 4.0",
+                source_url: "https://commons.wikimedia.org/wiki/File:Snow_under_LED_street_light_in_Tuntorp,_Brastad.webm",
+                download_url: "https://upload.wikimedia.org/wikipedia/commons/f/f1/Snow_under_LED_street_light_in_Tuntorp%2C_Brastad.webm",
+                paired_room_id: "rainy-window-cat",
+            },
+            DownloadableVisualSpec {
+                id: "vid-ocean-waves",
+                title: "Ocean Surface Waves",
+                author: "Mostafameraji",
+                file: "ocean_surface_waves.ogv",
+                license: "CC0 1.0",
+                source_url: "https://commons.wikimedia.org/wiki/File:Ocean_surface_waves_06.ogv",
+                download_url: "https://upload.wikimedia.org/wikipedia/commons/0/08/Ocean_surface_waves_06.ogv",
+                paired_room_id: "midnight-starlight",
+            },
+            DownloadableVisualSpec {
+                id: "vid-dusk-clouds",
+                title: "Warm Dusk Clouds",
+                author: "Sparkus Design",
+                file: "warm_dusk_clouds.webm",
+                license: "CC BY 2.0",
+                source_url: "https://commons.wikimedia.org/wiki/File:Cloudy_sunset_on_the_edge_of_small_town._HD_1080p_Timelapse_(video).webm",
+                download_url: "https://upload.wikimedia.org/wikipedia/commons/8/86/Cloudy_sunset_on_the_edge_of_small_town._HD_1080p_Timelapse_%28video%29.webm",
+                paired_room_id: "warm-study-dusk",
+            },
+            DownloadableVisualSpec {
+                id: "vid-hearth-fireplace",
+                title: "Hearth Fireplace Glow",
+                author: "free video library",
+                file: "hearth_fireplace_glow.webm",
+                license: "CC BY 3.0",
+                source_url: "https://commons.wikimedia.org/wiki/File:Fantastic-fireplace-fire-chimney-hearth-_background_-_texture_-_motion_graphics_-_free_video_library.webm",
+                download_url: "https://upload.wikimedia.org/wikipedia/commons/b/bb/Fantastic-fireplace-fire-chimney-hearth-_background_-_texture_-_motion_graphics_-_free_video_library.webm",
+                paired_room_id: "warm-study-dusk",
+            },
+        ],
+    },
+];
+
+fn bundled_sub_roots(sub: &str) -> Vec<PathBuf> {
     let mut roots = Vec::new();
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
-            roots.push(dir.join("assets").join("music"));
+            roots.push(dir.join("assets").join(sub));
         }
     }
     if let Ok(cwd) = std::env::current_dir() {
-        roots.push(cwd.join("assets").join("music"));
+        roots.push(cwd.join("assets").join(sub));
     }
     roots.push(
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("assets")
-            .join("music"),
+            .join(sub),
     );
 
     let mut deduped = Vec::new();
@@ -250,6 +417,31 @@ fn bundled_pack_roots() -> Vec<PathBuf> {
         }
     }
     deduped
+}
+
+fn bundled_pack_roots() -> Vec<PathBuf> {
+    bundled_sub_roots("music")
+}
+
+pub fn resolve_illustrated_room(room_id: &str) -> Option<PathBuf> {
+    let file_name = format!("{room_id}.webp");
+    for root in bundled_sub_roots("visuals/rooms") {
+        if let Some(path) = safe_relative_file(&root, &file_name) {
+            return Some(path);
+        }
+    }
+    None
+}
+
+pub fn ffmpeg_available() -> bool {
+    let mut cmd = Command::new("ffmpeg");
+    cmd.arg("-version")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    #[cfg(windows)]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    cmd.status().map(|s| s.success()).unwrap_or(false)
 }
 
 fn safe_relative_file(base_dir: &Path, rel: &str) -> Option<PathBuf> {
@@ -367,7 +559,7 @@ pub fn tracks_for_station(packs: &[LoadedPack], station_id: &str) -> Vec<Curated
     out
 }
 
-pub fn remove_user_pack(user_packs_dir: &Path, pack_id: &str) -> Result<(), String> {
+fn remove_safe_dir(base_dir: &Path, pack_id: &str, kind_label: &str) -> Result<(), String> {
     if pack_id.is_empty()
         || pack_id.contains("..")
         || pack_id.contains('/')
@@ -375,11 +567,66 @@ pub fn remove_user_pack(user_packs_dir: &Path, pack_id: &str) -> Result<(), Stri
     {
         return Err("Invalid pack ID".to_string());
     }
-    let dir = user_packs_dir.join(pack_id);
+    let dir = base_dir.join(pack_id);
     if !dir.is_dir() {
-        return Err(format!("Pack '{pack_id}' not found"));
+        return Err(format!("{kind_label} '{pack_id}' not found"));
     }
-    fs::remove_dir_all(&dir).map_err(|e| format!("Failed removing pack '{pack_id}': {e}"))
+    fs::remove_dir_all(&dir).map_err(|e| format!("Failed removing {kind_label} '{pack_id}': {e}"))
+}
+
+pub fn remove_user_pack(user_packs_dir: &Path, pack_id: &str) -> Result<(), String> {
+    remove_safe_dir(user_packs_dir, pack_id, "Pack")
+}
+
+pub fn discover_visual_packs(user_visual_packs_dir: &Path) -> Vec<LoadedVisualPack> {
+    let mut list = Vec::new();
+    let Ok(entries) = fs::read_dir(user_visual_packs_dir) else {
+        return list;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_dir() {
+            continue;
+        }
+        let manifest_path = path.join("pack.json");
+        let Ok(raw) = fs::read_to_string(&manifest_path) else {
+            continue;
+        };
+        let Ok(manifest) = serde_json::from_str::<VisualPackManifest>(&raw) else {
+            continue;
+        };
+        let mut items = Vec::new();
+        for item in manifest.items {
+            if let Some(file_path) = safe_relative_file(&path, &item.file) {
+                items.push(CuratedVisual {
+                    id: item.id,
+                    pack_id: manifest.id.clone(),
+                    title: item.title,
+                    author: item.author,
+                    file_path,
+                    license: item.license,
+                    source_url: item.source_url,
+                    paired_room_id: item.paired_room_id,
+                });
+            }
+        }
+        if !items.is_empty() {
+            list.push(LoadedVisualPack {
+                id: manifest.id,
+                name: manifest.name,
+                description: manifest.description,
+                license: manifest.license,
+                dir: path,
+                items,
+            });
+        }
+    }
+    list.sort_by_key(|a| a.name.to_lowercase());
+    list
+}
+
+pub fn remove_visual_pack(user_visual_packs_dir: &Path, pack_id: &str) -> Result<(), String> {
+    remove_safe_dir(user_visual_packs_dir, pack_id, "Visual pack")
 }
 
 #[derive(Debug, Clone, Default)]
@@ -469,6 +716,149 @@ impl PackDownloader {
 
         Ok(())
     }
+
+    pub fn start_visual_download(
+        &mut self,
+        pack_id: &str,
+        user_visual_packs_dir: PathBuf,
+    ) -> Result<(), String> {
+        let Some(spec) = DOWNLOADABLE_VISUAL_PACKS.iter().find(|p| p.id == pack_id) else {
+            return Err(format!("Unknown visual pack: {pack_id}"));
+        };
+        if self.is_busy() {
+            return Err("Another pack download is already running".to_string());
+        }
+
+        self.cancel_flag.store(false, Ordering::Relaxed);
+        if let Ok(mut c) = self.completion.lock() {
+            *c = None;
+        }
+        if let Ok(mut p) = self.progress.lock() {
+            *p = PackDownloadSnapshot {
+                active_pack_id: Some(spec.id.to_string()),
+                track_index: 0,
+                total_tracks: spec.items.len(),
+                status_label: format!("Starting {}...", spec.name),
+            };
+        }
+
+        let progress_arc = Arc::clone(&self.progress);
+        let completion_arc = Arc::clone(&self.completion);
+        let cancel_arc = Arc::clone(&self.cancel_flag);
+        let spec_clone = spec.clone();
+
+        thread::spawn(move || {
+            let result = run_visual_pack_download(
+                &spec_clone,
+                &user_visual_packs_dir,
+                &progress_arc,
+                &cancel_arc,
+            );
+            if let Ok(mut p) = progress_arc.lock() {
+                *p = PackDownloadSnapshot::default();
+            }
+            if let Ok(mut c) = completion_arc.lock() {
+                *c = Some(result);
+            }
+        });
+
+        Ok(())
+    }
+}
+
+fn download_with_fallback(
+    primary_url: &str,
+    fallback_url: Option<&str>,
+    part_path: &Path,
+    cancel_flag: &Arc<AtomicBool>,
+) -> Result<(), String> {
+    match download_with_curl(primary_url, part_path, cancel_flag) {
+        Ok(()) => Ok(()),
+        Err(err) => {
+            let _ = fs::remove_file(part_path);
+            if cancel_flag.load(Ordering::Relaxed) {
+                return Err(err);
+            }
+            if let Some(fb) = fallback_url {
+                if let Err(fb_err) = download_with_curl(fb, part_path, cancel_flag) {
+                    let _ = fs::remove_file(part_path);
+                    return Err(fb_err);
+                }
+                Ok(())
+            } else {
+                Err(err)
+            }
+        }
+    }
+}
+
+fn run_visual_pack_download(
+    spec: &DownloadableVisualPackSpec,
+    user_visual_packs_dir: &Path,
+    progress: &Arc<Mutex<PackDownloadSnapshot>>,
+    cancel_flag: &Arc<AtomicBool>,
+) -> Result<String, String> {
+    let pack_dir = user_visual_packs_dir.join(spec.id);
+    fs::create_dir_all(&pack_dir).map_err(|e| {
+        format!(
+            "Failed to create visual pack directory {}: {e}",
+            pack_dir.display()
+        )
+    })?;
+
+    let mut manifest_entries = Vec::with_capacity(spec.items.len());
+    for (idx, item) in spec.items.iter().enumerate() {
+        if cancel_flag.load(Ordering::Relaxed) {
+            return Err(format!("Cancelled downloading {}", spec.name));
+        }
+        if let Ok(mut p) = progress.lock() {
+            p.track_index = idx + 1;
+            p.status_label = format!(
+                "Downloading {}/{}: {} — {}",
+                idx + 1,
+                spec.items.len(),
+                item.title,
+                item.author
+            );
+        }
+
+        let final_path = pack_dir.join(item.file);
+        if !final_path.is_file() {
+            let part_path = pack_dir.join(format!("{}.part", item.file));
+            download_with_fallback(item.download_url, None, &part_path, cancel_flag)
+                .map_err(|e| format!("{} ({}): {e}", item.title, spec.name))?;
+            fs::rename(&part_path, &final_path)
+                .map_err(|e| format!("Failed saving {}: {e}", item.file))?;
+        }
+
+        manifest_entries.push(VisualPackEntry {
+            id: item.id.to_string(),
+            title: item.title.to_string(),
+            author: item.author.to_string(),
+            file: item.file.to_string(),
+            license: item.license.to_string(),
+            source_url: item.source_url.to_string(),
+            paired_room_id: item.paired_room_id.to_string(),
+        });
+    }
+
+    let manifest = VisualPackManifest {
+        id: spec.id.to_string(),
+        name: spec.name.to_string(),
+        description: spec.description.to_string(),
+        license: spec.license.to_string(),
+        items: manifest_entries,
+    };
+    let manifest_raw = serde_json::to_string_pretty(&manifest)
+        .map_err(|e| format!("Failed serializing visual pack manifest: {e}"))?;
+    fs::write(pack_dir.join("pack.json"), manifest_raw)
+        .map_err(|e| format!("Failed writing pack.json: {e}"))?;
+
+    Ok(format!(
+        "Installed {} ({} video scenes)",
+        spec.name,
+        spec.items.len()
+    ))
 }
 
 fn run_pack_download(
@@ -506,22 +896,8 @@ fn run_pack_download(
         let final_path = pack_dir.join(tr.file);
         if !final_path.is_file() {
             let part_path = pack_dir.join(format!("{}.part", tr.file));
-            if let Err(err) = download_with_curl(tr.download_url, &part_path, cancel_flag) {
-                let _ = fs::remove_file(&part_path);
-                let recovered = if !cancel_flag.load(Ordering::Relaxed) {
-                    if let Some(fb) = tr.fallback_url {
-                        download_with_curl(fb, &part_path, cancel_flag)
-                    } else {
-                        Err(err)
-                    }
-                } else {
-                    Err(err)
-                };
-                if let Err(final_err) = recovered {
-                    let _ = fs::remove_file(&part_path);
-                    return Err(format!("{} ({}): {final_err}", tr.title, spec.name));
-                }
-            }
+            download_with_fallback(tr.download_url, tr.fallback_url, &part_path, cancel_flag)
+                .map_err(|e| format!("{} ({}): {e}", tr.title, spec.name))?;
             fs::rename(&part_path, &final_path)
                 .map_err(|e| format!("Failed saving {}: {e}", tr.file))?;
         }
@@ -572,7 +948,7 @@ fn download_with_curl(
         "--connect-timeout",
         "15",
         "-A",
-        "Kissa-Lofi/0.3",
+        "Kissa-Lofi/0.5 (https://github.com/Ash2sh/kissa-lofi)",
         "-o",
     ])
     .arg(part_path)
@@ -708,6 +1084,77 @@ mod tests {
 
         assert!(remove_user_pack(&root, "../evil").is_err());
         assert!(remove_user_pack(&root, "custom-pack").is_ok());
+        assert!(!pack_dir.exists());
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn illustrated_default_rooms_exist_and_decode_as_webp() {
+        let rooms = [
+            "rainy-window-cat",
+            "neon-rain-skyline",
+            "midnight-starlight",
+            "warm-study-dusk",
+        ];
+        for room_id in rooms {
+            let path = resolve_illustrated_room(room_id)
+                .unwrap_or_else(|| panic!("missing illustrated .webp room: {room_id}"));
+            let img = image::open(&path)
+                .unwrap_or_else(|e| panic!("failed decoding {}: {e}", path.display()));
+            assert_eq!((img.width(), img.height()), (1280, 720), "room {room_id}");
+        }
+    }
+
+    #[test]
+    fn visual_pack_discovery_and_safe_removal() {
+        let root =
+            std::env::temp_dir().join(format!("kissa_test_visual_packs_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+
+        let pack_dir = root.join("test-video-pack");
+        fs::create_dir_all(&pack_dir).unwrap();
+        fs::write(pack_dir.join("rain.webm"), b"fake-webm").unwrap();
+
+        let manifest = VisualPackManifest {
+            id: "test-video-pack".to_string(),
+            name: "Test Video Pack".to_string(),
+            description: "Test visual pack".to_string(),
+            license: "CC0 1.0".to_string(),
+            items: vec![
+                VisualPackEntry {
+                    id: "v1".to_string(),
+                    title: "Rain Clip".to_string(),
+                    author: "Tester".to_string(),
+                    file: "rain.webm".to_string(),
+                    license: "CC0 1.0".to_string(),
+                    source_url: "https://commons.wikimedia.org".to_string(),
+                    paired_room_id: "rainy-window-cat".to_string(),
+                },
+                VisualPackEntry {
+                    id: "v2".to_string(),
+                    title: "Missing Clip".to_string(),
+                    author: "Tester".to_string(),
+                    file: "missing.webm".to_string(),
+                    license: "CC0 1.0".to_string(),
+                    source_url: "https://commons.wikimedia.org".to_string(),
+                    paired_room_id: "rainy-window-cat".to_string(),
+                },
+            ],
+        };
+        fs::write(
+            pack_dir.join("pack.json"),
+            serde_json::to_string_pretty(&manifest).unwrap(),
+        )
+        .unwrap();
+
+        let packs = discover_visual_packs(&root);
+        assert_eq!(packs.len(), 1);
+        assert_eq!(packs[0].items.len(), 1);
+        assert_eq!(packs[0].items[0].title, "Rain Clip");
+
+        assert!(remove_visual_pack(&root, "../bad").is_err());
+        assert!(remove_visual_pack(&root, "test-video-pack").is_ok());
         assert!(!pack_dir.exists());
 
         let _ = fs::remove_dir_all(&root);

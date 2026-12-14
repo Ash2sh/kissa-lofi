@@ -38,7 +38,7 @@ There are no distracting browser tabs, no accounts, no ads, and no internet conn
 
 ## What You Can Do
 
-- **Cozy Animated Rooms & Custom Wallpapers** — Choose from 4 built-in animated rooms (*Rainy Window Cat*, *Neon Rain Skyline*, *Midnight Starlight*, *Warm Study Dusk*), or bring your own photos and looping videos. Layer gentle rain, falling snow, warm tint, room dimmer, or retro CRT glow — press `V` to cycle rooms, `H` for **Cinema Mode** (hide all controls), or `L` for **Low-Power Mode** to save laptop battery.
+- **Cozy Illustrated Rooms & Video Scene Packs** — Relax inside 4 warm illustrated `.webp` rooms (*Rainy Window Cat*, *Neon Rain Skyline*, *Midnight Starlight*, *Warm Study Dusk*) with gentle living camera motion and real-time rain, snow, warm tint, dimmer, and CRT overlays — or download 1-click CC0/CC-BY looping **Scene Packs** or drop in your own photos and videos. Toggle **Vector Mode** anytime, press `V` to cycle rooms, `H` for **Cinema Mode** (hide all controls), or `L` for **Low-Power Mode**.
 - **Instant Offline Music + Your Own Library** — Start listening right away with 4 mood stations (*Chilling*, *Focusing*, *Drifting*, *Unwinding*) stocked with curated CC0 lofi tracks (plus optional 1-click CC0 **Music Packs** and an **Offline Synth Mode** toggle), or add your own `.mp3`, `.flac`, `.wav`, `.ogg`, `.m4a`, and `.aac` folders with shuffle, repeat, live audio bars on the volume slider, and smooth 1–2 second **crossfades** between songs, stations, and scenes.
 - **Mix Your Own Background Sounds** — Blend 8 cozy ambient layers (*Rain*, *Vinyl Crackle*, *Fireplace*, *Thunder*, *Night Wind*, *Café*, *Forest*, *Ocean*) alongside 5 one-click presets and up to 4 of your own local sound loops. Turn on **"Keep playing when music is paused"** whenever you only want rain or fireplace audio while reading.
 - **Warm EQ & Speaker Picker** — Shape the tone with a 5-band equalizer, descriptive presets, and a warm tape smoothness slider. Switch between headphones and speakers live from the top-right `≡` menu or by right-clicking the speaker icon on the bottom bar.
@@ -108,11 +108,11 @@ Every control fits cleanly into the compact bottom bar and responds to the keybo
 - [x] Pure-vector Kissa app icon redesign (`assets/icons/kissa.svg`, `assets/kissa-icon.png`, Windows `.ico`, macOS `.icns`, Linux `hicolor` + `.desktop`)
 - [x] Everyday-user-first `README.md` redesign with technical documentation organized below
 - [x] Curated CC0 1.0 lofi Starter Pack (`assets/music/starter/`) + 1-click downloadable Music Packs (`CREDITS.md`, keeping offline synth fallback)
+- [x] Illustrated `1280×720` `.webp` default rooms (`assets/visuals/rooms/`) + 1-click downloadable CC0/CC-BY Video Scene Packs (`Visuals → Scene Packs`)
 
 ### Coming Next
 
 **Music, Rooms & Everyday Polish**
-- [ ] High-craft illustrated `.webp` default rooms + 1-click downloadable CC0 Video Scene Packs
 - [ ] First-run Welcome Vibe Picker (instant cozy setup on very first launch)
 - [ ] Optional automatic time-of-day room shifts (e.g., warm dusk → late-night skyline)
 

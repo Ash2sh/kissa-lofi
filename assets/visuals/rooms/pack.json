@@ -1,0 +1,40 @@
+{
+  "id": "kissa-default-rooms",
+  "name": "Kissa Default Rooms",
+  "description": "Four warm Japanese jazz kissa illustrated default rooms encoded as lightweight 1280x720 WebP.",
+  "license": "CC0 1.0",
+  "rooms": [
+    {
+      "id": "rainy-window-cat",
+      "name": "Rainy Window Cat",
+      "subtitle": "Open night window, city lights & rain",
+      "file": "rainy-window-cat.webp",
+      "author": "Kissa Art Direction",
+      "license": "CC0 1.0"
+    },
+    {
+      "id": "neon-rain-skyline",
+      "name": "Neon Rain Skyline",
+      "subtitle": "Rainy midnight towers & soft neon glow",
+      "file": "neon-rain-skyline.webp",
+      "author": "Kissa Art Direction",
+      "license": "CC0 1.0"
+    },
+    {
+      "id": "midnight-starlight",
+      "name": "Midnight Starlight",
+      "subtitle": "Attic skylight & drifting shooting stars",
+      "file": "midnight-starlight.webp",
+      "author": "Kissa Art Direction",
+      "license": "CC0 1.0"
+    },
+    {
+      "id": "warm-study-dusk",
+      "name": "Warm Study Dusk",
+      "subtitle": "Golden dusk clouds & drifting dust motes",
+      "file": "warm-study-dusk.webp",
+      "author": "Kissa Art Direction",
+      "license": "CC0 1.0"
+    }
+  ]
+}
