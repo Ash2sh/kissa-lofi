@@ -22,15 +22,18 @@ Instructions and architectural invariants for AI coding agents and contributors 
 
 ```text
 ├── AGENTS.md                   # Agent & contributor guide (this file)
+├── CREDITS.md                  # Music packs (CC0 1.0), font licenses & attributions
 ├── README.md                   # User-facing documentation
 ├── Cargo.toml                  # Single pure-Rust crate (eframe/egui glow, cpal, symphonia, wasmi, image, rfd, chrono)
 ├── build.rs                    # Windows .ico application resource embedding via winresource
 ├── scripts/
+│   ├── fetch-starter-pack.py   # Fetches & -16 LUFS normalizes CC0 Ogg Vorbis starter tracks
 │   └── generate-icons.py       # Reproducible pure-vector SVG -> PNG/ICO/ICNS generator
 ├── assets/
 │   ├── fonts/                  # Embedded SIL OFL static fonts (Plus Jakarta Sans & JetBrains Mono)
 │   ├── icons/                  # Canonical kissa.svg, kissa.ico, kissa.icns, & Linux hicolor/ PNGs
 │   ├── linux/kissa.desktop     # Linux desktop entry matching StartupWMClass/app_id "kissa"
+│   ├── music/starter/          # 4 loudness-normalized CC0 1.0 lofi tracks (.ogg) + pack.json
 │   ├── kissa-icon.png          # 512x512 README & showcase app icon
 │   └── preview.png             # App preview screenshot
 ├── plugins/
@@ -39,6 +42,7 @@ Instructions and architectural invariants for AI coding agents and contributors 
 └── src/
     ├── main.rs                 # Native eframe/egui entrypoint, 128x128 embedded window icon, CLI flags
     ├── models.rs               # Serde camelCase state models, DockTier, stations, ambience mixes & presets, plugin contracts
+    ├── packs.rs                # Curated CC0 music pack manifests, discovery, downloader & Symphonia verification
     ├── storage.rs              # Local directory management, JSON persistence, WalkDir scanner, curated scenes
     ├── video.rs                # Photo decoder (image) & single-buffer streaming ffmpeg local video renderer
     ├── audio/

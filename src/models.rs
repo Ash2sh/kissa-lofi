@@ -232,6 +232,8 @@ pub struct AppConfig {
     pub custom_ambience: HashMap<String, f32>,
     #[serde(default)]
     pub extra_sound_files: Vec<String>,
+    #[serde(default)]
+    pub prefer_synth_stations: bool,
 }
 
 impl Default for AppConfig {
@@ -277,6 +279,7 @@ impl Default for AppConfig {
             audio_output_device: None,
             custom_ambience: HashMap::new(),
             extra_sound_files: Vec::new(),
+            prefer_synth_stations: false,
         }
     }
 }
@@ -430,10 +433,8 @@ pub struct PluginRegistrySnapshot {
 #[derive(Debug, Clone)]
 pub struct LofiStation {
     pub id: &'static str,
-    pub name: &'static str,
     pub display_name: &'static str,
     pub mood: &'static str,
-    pub listeners: u32,
     pub bpm: f32,
     pub description: &'static str,
     pub accent_rgb: [u8; 3],
@@ -456,10 +457,8 @@ pub struct AmbientMixPreset {
 pub const BUILTIN_STATIONS: &[LofiStation] = &[
     LofiStation {
         id: "focus-zone-relax-mellow",
-        name: "focus-zone-relax-mellow",
         display_name: "Focus Zone · Relax Mellow",
         mood: "CHILLING",
-        listeners: 8,
         bpm: 74.0,
         description: "Warm electric piano chords and soft dusty boom-bap for calm evening flow.",
         accent_rgb: [244, 169, 80],
@@ -472,10 +471,8 @@ pub const BUILTIN_STATIONS: &[LofiStation] = &[
     },
     LofiStation {
         id: "midnight-study-rhodes",
-        name: "midnight-study-rhodes",
         display_name: "Midnight Study Rhodes",
         mood: "FOCUSING",
-        listeners: 14,
         bpm: 78.0,
         description: "Steady mellow Rhodes loops with minimal percussion for deep concentration.",
         accent_rgb: [167, 139, 250],
@@ -488,10 +485,8 @@ pub const BUILTIN_STATIONS: &[LofiStation] = &[
     },
     LofiStation {
         id: "tokyo-afterhours-dub",
-        name: "tokyo-afterhours-dub",
         display_name: "Tokyo Afterhours Dub",
         mood: "DRIFTING",
-        listeners: 11,
         bpm: 70.0,
         description: "Rain-soaked minor seventh harmonies and deep tape-filtered sub bass.",
         accent_rgb: [229, 122, 141],
@@ -504,10 +499,8 @@ pub const BUILTIN_STATIONS: &[LofiStation] = &[
     },
     LofiStation {
         id: "sleepy-sunset-tape",
-        name: "sleepy-sunset-tape",
         display_name: "Sleepy Sunset Tape",
         mood: "UNWINDING",
-        listeners: 6,
         bpm: 64.0,
         description: "Slow hazy tape keys and whisper-soft brushes made for winding down.",
         accent_rgb: [245, 158, 11],
@@ -710,5 +703,6 @@ mod tests {
         assert!(cfg.audio_output_device.is_none());
         assert!(cfg.custom_ambience.is_empty());
         assert!(cfg.extra_sound_files.is_empty());
+        assert!(!cfg.prefer_synth_stations);
     }
 }

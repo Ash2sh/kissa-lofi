@@ -39,7 +39,7 @@ There are no distracting browser tabs, no accounts, no ads, and no internet conn
 ## What You Can Do
 
 - **Cozy Animated Rooms & Custom Wallpapers** — Choose from 4 built-in animated rooms (*Rainy Window Cat*, *Neon Rain Skyline*, *Midnight Starlight*, *Warm Study Dusk*), or bring your own photos and looping videos. Layer gentle rain, falling snow, warm tint, room dimmer, or retro CRT glow — press `V` to cycle rooms, `H` for **Cinema Mode** (hide all controls), or `L` for **Low-Power Mode** to save laptop battery.
-- **Instant Offline Music + Your Own Library** — Start listening right away with 4 built-in mood stations (*Chilling*, *Focusing*, *Drifting*, *Unwinding*), or add your own `.mp3`, `.flac`, `.wav`, `.ogg`, `.m4a`, and `.aac` folders with shuffle, repeat, live audio bars on the volume slider, and smooth 1–2 second **crossfades** when switching songs, stations, or scenes.
+- **Instant Offline Music + Your Own Library** — Start listening right away with 4 mood stations (*Chilling*, *Focusing*, *Drifting*, *Unwinding*) stocked with curated CC0 lofi tracks (plus optional 1-click CC0 **Music Packs** and an **Offline Synth Mode** toggle), or add your own `.mp3`, `.flac`, `.wav`, `.ogg`, `.m4a`, and `.aac` folders with shuffle, repeat, live audio bars on the volume slider, and smooth 1–2 second **crossfades** between songs, stations, and scenes.
 - **Mix Your Own Background Sounds** — Blend 8 cozy ambient layers (*Rain*, *Vinyl Crackle*, *Fireplace*, *Thunder*, *Night Wind*, *Café*, *Forest*, *Ocean*) alongside 5 one-click presets and up to 4 of your own local sound loops. Turn on **"Keep playing when music is paused"** whenever you only want rain or fireplace audio while reading.
 - **Warm EQ & Speaker Picker** — Shape the tone with a 5-band equalizer, descriptive presets, and a warm tape smoothness slider. Switch between headphones and speakers live from the top-right `≡` menu or by right-clicking the speaker icon on the bottom bar.
 - **Focus & Sleep Timers** — Stay in flow with a circular Pomodoro timer, 3 gentle completion chimes (*Bell*, *Singing Bowl*, *Soft Rhodes*), a draggable mini focus pill, and a simple session checklist. Ready to wind down? Pick a Sleep preset (*Nap 15m*..*Cycle 90m*) for a smooth 30-second fade-out that quietly stops both music and ambience when time is up.
@@ -107,11 +107,11 @@ Every control fits cleanly into the compact bottom bar and responds to the keybo
 - [x] Audio Experience Pack (ambience while paused, smooth crossfades, custom local sound loops, live output device switcher)
 - [x] Pure-vector Kissa app icon redesign (`assets/icons/kissa.svg`, `assets/kissa-icon.png`, Windows `.ico`, macOS `.icns`, Linux `hicolor` + `.desktop`)
 - [x] Everyday-user-first `README.md` redesign with technical documentation organized below
+- [x] Curated CC0 1.0 lofi Starter Pack (`assets/music/starter/`) + 1-click downloadable Music Packs (`CREDITS.md`, keeping offline synth fallback)
 
 ### Coming Next
 
 **Music, Rooms & Everyday Polish**
-- [ ] Replace synth-only default stations with verified CC0 / CC-BY lofi tracks (compact starter pack / downloadable Music Packs + `CREDITS.md`, keeping built-in synth as instant fallback)
 - [ ] High-craft illustrated `.webp` default rooms + 1-click downloadable CC0 Video Scene Packs
 - [ ] First-run Welcome Vibe Picker (instant cozy setup on very first launch)
 - [ ] Optional automatic time-of-day room shifts (e.g., warm dusk → late-night skyline)
@@ -197,6 +197,7 @@ App icons are generated reproducibly from the single pure-vector source [`assets
 ### Contributing, Credits & License
 
 - Read **[CONTRIBUTING.md](CONTRIBUTING.md)** and **[AGENTS.md](AGENTS.md)** before opening PRs.
+- See **[CREDITS.md](CREDITS.md)** for music track licenses (`CC0 1.0`), font attributions, and inspirations.
 - Report bugs or suggest ideas via **[GitHub Issues](https://github.com/Ash2sh/kissa-lofi/issues/new/choose)**.
 - Community participation follows our **[Code of Conduct](CODE_OF_CONDUCT.md)**.
 - Conceptually and visually inspired by **[LofiCafe](https://lofi.cafe/)**, **[Melofi](https://www.melofi.app/)**, and **[LofiRadio24](https://lofiradio24.com/)**.

@@ -1,0 +1,56 @@
+{
+  "id": "starter",
+  "name": "Kissa Starter Pack",
+  "description": "Four verified CC0 1.0 public-domain lofi tracks by HoliznaCC0 \u2014 one tuned for each mood station.",
+  "license": "CC0 1.0",
+  "tracks": [
+    {
+      "id": "starter-chilling-calm-currents",
+      "title": "Calm Currents",
+      "artist": "HoliznaCC0",
+      "stationId": "focus-zone-relax-mellow",
+      "mood": "CHILLING",
+      "file": "chilling_calm_currents.ogg",
+      "license": "CC0 1.0",
+      "sourceUrl": "https://freemusicarchive.org/music/holiznacc0/public-domain-lofi/calm-currents-lofi-relax-calm",
+      "bpmHint": 74,
+      "durationSecs": 147.7
+    },
+    {
+      "id": "starter-focusing-theta-frequency",
+      "title": "Theta Frequency",
+      "artist": "HoliznaCC0",
+      "stationId": "midnight-study-rhodes",
+      "mood": "FOCUSING",
+      "file": "focusing_theta_frequency.ogg",
+      "license": "CC0 1.0",
+      "sourceUrl": "https://freemusicarchive.org/music/holiznacc0/public-domain-lofi/theta-frequency-lofi-chill-calm",
+      "bpmHint": 78,
+      "durationSecs": 126.9
+    },
+    {
+      "id": "starter-drifting-peaceful-drift",
+      "title": "Peaceful Drift",
+      "artist": "HoliznaCC0",
+      "stationId": "tokyo-afterhours-dub",
+      "mood": "DRIFTING",
+      "file": "drifting_peaceful_drift.ogg",
+      "license": "CC0 1.0",
+      "sourceUrl": "https://freemusicarchive.org/music/holiznacc0/public-domain-lofi/peaceful-drift-lofi-nostalgic-calm",
+      "bpmHint": 70,
+      "durationSecs": 128.3
+    },
+    {
+      "id": "starter-unwinding-tokyo-sunset",
+      "title": "Tokyo Sunset",
+      "artist": "HoliznaCC0",
+      "stationId": "sleepy-sunset-tape",
+      "mood": "UNWINDING",
+      "file": "unwinding_tokyo_sunset.ogg",
+      "license": "CC0 1.0",
+      "sourceUrl": "https://freemusicarchive.org/music/holiznacc0/public-domain-lofi/tokyo-sunset-lofi-peaceful-soft",
+      "bpmHint": 64,
+      "durationSecs": 139.0
+    }
+  ]
+}

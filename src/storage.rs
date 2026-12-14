@@ -18,6 +18,7 @@ pub struct LocalStorage {
     pub visuals_dir: PathBuf,
     pub sounds_dir: PathBuf,
     pub plugins_dir: PathBuf,
+    pub packs_dir: PathBuf,
 }
 
 impl LocalStorage {
@@ -32,6 +33,7 @@ impl LocalStorage {
         let visuals_dir = app_data_dir.join("visuals");
         let sounds_dir = app_data_dir.join("sounds");
         let plugins_dir = app_data_dir.join("plugins");
+        let packs_dir = app_data_dir.join("packs");
 
         for dir in [
             &app_data_dir,
@@ -39,6 +41,7 @@ impl LocalStorage {
             &visuals_dir,
             &sounds_dir,
             &plugins_dir,
+            &packs_dir,
         ] {
             fs::create_dir_all(dir)
                 .map_err(|e| format!("Failed to create directory {}: {e}", dir.display()))?;
@@ -50,6 +53,7 @@ impl LocalStorage {
             visuals_dir,
             sounds_dir,
             plugins_dir,
+            packs_dir,
         })
     }
 

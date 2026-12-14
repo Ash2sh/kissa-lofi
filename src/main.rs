@@ -2,6 +2,7 @@
 
 mod audio;
 mod models;
+mod packs;
 mod plugins;
 mod storage;
 mod ui;

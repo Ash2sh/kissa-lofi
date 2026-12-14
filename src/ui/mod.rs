@@ -9,8 +9,12 @@ pub mod widgets;
 use crate::audio::AudioEngine;
 use crate::models::{
     builtin_eq_presets, AppConfig, AudioSourceRef, DockModuleSpec, EqPreset, FocusTask,
-    HistoryEntry, LibrarySnapshot, MediaItem, MediaKind, PluginHostCommand, PluginPanelView,
-    PluginRegistrySnapshot, ScenePreset, VisualSource, AMBIENT_CHANNELS, BUILTIN_STATIONS,
+    HistoryEntry, LibrarySnapshot, LofiStation, MediaItem, MediaKind, PluginHostCommand,
+    PluginPanelView, PluginRegistrySnapshot, ScenePreset, VisualSource, AMBIENT_CHANNELS,
+    BUILTIN_STATIONS,
+};
+use crate::packs::{
+    discover_packs, remove_user_pack, tracks_for_station, CuratedTrack, LoadedPack, PackDownloader,
 };
 use crate::plugins::{PluginEvent, PluginManager};
 use crate::storage::{classify_media_path, now_unix, strip_windows_verbatim_prefix, LocalStorage};
@@ -29,9 +33,18 @@ use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
 use egui::{
     Align2, Color32, CornerRadius, Frame, Key, Margin, RichText, Stroke, Vec2, ViewportCommand,
 };
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+
+fn next_shuffled_index(cur: usize, len: usize) -> usize {
+    if len <= 1 {
+        return 0;
+    }
+    let step = 1 + (now_unix() as usize % (len - 1));
+    (cur + step) % len
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ActivePanel {
@@ -56,6 +69,10 @@ pub struct KissaApp {
     pub storage: LocalStorage,
     pub config: AppConfig,
     pub library: LibrarySnapshot,
+    pub packs: Vec<LoadedPack>,
+    pub active_curated_track: Option<CuratedTrack>,
+    pub station_track_idx: HashMap<String, usize>,
+    pub pack_downloader: PackDownloader,
     pub scenes: Vec<ScenePreset>,
     pub history: Vec<HistoryEntry>,
     pub plugin_mgr: PluginManager,
@@ -119,6 +136,8 @@ impl KissaApp {
         let scenes = storage.load_scenes();
         let history = storage.load_history();
         let library = storage.scan_library(&config);
+        let packs = discover_packs(&storage.packs_dir);
+        let mut active_curated_track = None;
 
         let _ = PluginManager::ensure_starter_wasm_plugins(&storage.plugins_dir);
         let mut plugin_mgr = PluginManager::new(&config.disabled_plugins);
@@ -154,8 +173,30 @@ impl KissaApp {
                 .find(|m| m.id == config.audio_source.id)
             {
                 let _ = audio.play_local_file(PathBuf::from(&track.file_path), false);
+            } else if !config.prefer_synth_stations {
+                let curated = tracks_for_station(&packs, BUILTIN_STATIONS[0].id);
+                if let Some(tr) = curated.first() {
+                    if audio.play_local_file(tr.file_path.clone(), false).is_ok() {
+                        active_curated_track = Some(tr.clone());
+                    } else {
+                        audio.select_station(BUILTIN_STATIONS[0].id, false);
+                    }
+                } else {
+                    audio.select_station(BUILTIN_STATIONS[0].id, false);
+                }
             } else {
-                audio.select_station("focus-zone-relax-mellow", false);
+                audio.select_station(BUILTIN_STATIONS[0].id, false);
+            }
+        } else if !config.prefer_synth_stations {
+            let curated = tracks_for_station(&packs, &config.audio_source.id);
+            if let Some(tr) = curated.first() {
+                if audio.play_local_file(tr.file_path.clone(), false).is_ok() {
+                    active_curated_track = Some(tr.clone());
+                } else {
+                    audio.select_station(&config.audio_source.id, false);
+                }
+            } else {
+                audio.select_station(&config.audio_source.id, false);
             }
         } else {
             audio.select_station(&config.audio_source.id, false);
@@ -167,6 +208,10 @@ impl KissaApp {
             storage,
             config,
             library,
+            packs,
+            active_curated_track,
+            station_track_idx: HashMap::new(),
+            pack_downloader: PackDownloader::new(),
             scenes,
             history,
             plugin_mgr,
@@ -415,20 +460,128 @@ impl KissaApp {
         }
     }
 
-    pub fn select_station(&mut self, station_id: &str, record_history: bool) {
+    pub fn curated_tracks_for_station(&self, station_id: &str) -> Vec<CuratedTrack> {
+        tracks_for_station(&self.packs, station_id)
+    }
+
+    pub fn reload_packs(&mut self) {
+        self.packs = discover_packs(&self.storage.packs_dir);
+    }
+
+    fn activate_station(&mut self, station_id: &str, auto_play: bool) -> &'static LofiStation {
         let st = BUILTIN_STATIONS
             .iter()
             .find(|s| s.id == station_id)
             .unwrap_or(&BUILTIN_STATIONS[0]);
-        self.audio.select_station(st.id, true);
+        if !self.config.prefer_synth_stations {
+            let curated = tracks_for_station(&self.packs, st.id);
+            if !curated.is_empty() {
+                let idx = self.station_track_idx.get(st.id).copied().unwrap_or(0) % curated.len();
+                let track = &curated[idx];
+                if self
+                    .audio
+                    .play_local_file(track.file_path.clone(), auto_play)
+                    .is_ok()
+                {
+                    self.active_curated_track = Some(track.clone());
+                    return st;
+                }
+            }
+        }
+        self.active_curated_track = None;
+        self.audio.select_station(st.id, auto_play);
+        st
+    }
+
+    pub fn set_prefer_synth_stations(&mut self, prefer: bool) {
+        self.config.prefer_synth_stations = prefer;
+        self.save_config();
+        if self.config.audio_source.kind == "station" {
+            let playing = self.audio.is_playing();
+            let id = self.config.audio_source.id.clone();
+            self.activate_station(&id, playing);
+        }
+        self.toast(if prefer {
+            "Offline Synth Mode enabled"
+        } else {
+            "Curated CC0 Stations enabled"
+        });
+    }
+
+    pub fn play_curated_track(&mut self, track: &CuratedTrack, record_history: bool) {
+        let st = BUILTIN_STATIONS
+            .iter()
+            .find(|s| s.id == track.station_id)
+            .unwrap_or(&BUILTIN_STATIONS[0]);
+        let curated = tracks_for_station(&self.packs, st.id);
+        if let Some(pos) = curated.iter().position(|t| t.id == track.id) {
+            self.station_track_idx.insert(st.id.to_string(), pos);
+        }
+        match self.audio.play_local_file(track.file_path.clone(), true) {
+            Ok(()) => {
+                self.active_curated_track = Some(track.clone());
+                self.config.prefer_synth_stations = false;
+                self.config.audio_source = AudioSourceRef {
+                    kind: "station".to_string(),
+                    id: st.id.to_string(),
+                    label: st.display_name.to_string(),
+                };
+                self.save_config();
+                if record_history {
+                    self.append_history(&track.title, st.mood, "station", st.id);
+                }
+            }
+            Err(e) => self.toast(e),
+        }
+    }
+
+    pub fn start_pack_download(&mut self, pack_id: &str) {
+        match self
+            .pack_downloader
+            .start_download(pack_id, self.storage.packs_dir.clone())
+        {
+            Ok(()) => self.toast("Downloading CC0 music pack..."),
+            Err(e) => self.toast(e),
+        }
+    }
+
+    pub fn cancel_pack_download(&mut self) {
+        self.pack_downloader.cancel();
+        self.toast("Cancelling pack download...");
+    }
+
+    pub fn delete_user_pack(&mut self, pack_id: &str) {
+        match remove_user_pack(&self.storage.packs_dir, pack_id) {
+            Ok(()) => {
+                if self
+                    .active_curated_track
+                    .as_ref()
+                    .map(|t| t.pack_id == pack_id)
+                    .unwrap_or(false)
+                {
+                    let id = self.config.audio_source.id.clone();
+                    let playing = self.audio.is_playing();
+                    self.reload_packs();
+                    self.activate_station(&id, playing);
+                } else {
+                    self.reload_packs();
+                }
+                self.toast("Removed expansion pack");
+            }
+            Err(e) => self.toast(e),
+        }
+    }
+
+    pub fn select_station(&mut self, station_id: &str, record_history: bool) {
+        let st = self.activate_station(station_id, true);
         self.config.audio_source = AudioSourceRef {
             kind: "station".to_string(),
             id: st.id.to_string(),
-            label: st.name.to_string(),
+            label: st.display_name.to_string(),
         };
         self.save_config();
         if record_history {
-            self.append_history(st.name, st.mood, "station", st.id);
+            self.append_history(st.display_name, st.mood, "station", st.id);
         }
     }
 
@@ -438,6 +591,7 @@ impl KissaApp {
             .play_local_file(PathBuf::from(&item.file_path), true)
         {
             Ok(()) => {
+                self.active_curated_track = None;
                 self.config.audio_source = AudioSourceRef {
                     kind: "local".to_string(),
                     id: item.id.clone(),
@@ -452,6 +606,35 @@ impl KissaApp {
         }
     }
 
+    fn step_station_track(&mut self, station_id: &str, delta: isize, auto_play: bool) -> bool {
+        if self.config.prefer_synth_stations {
+            return false;
+        }
+        let curated = tracks_for_station(&self.packs, station_id);
+        if curated.len() <= 1 {
+            return false;
+        }
+        let cur = self.station_track_idx.get(station_id).copied().unwrap_or(0) % curated.len();
+        let next_idx = if self.config.shuffle {
+            next_shuffled_index(cur, curated.len())
+        } else {
+            (cur as isize + delta).rem_euclid(curated.len() as isize) as usize
+        };
+        self.station_track_idx
+            .insert(station_id.to_string(), next_idx);
+        let track = &curated[next_idx];
+        if self
+            .audio
+            .play_local_file(track.file_path.clone(), auto_play)
+            .is_ok()
+        {
+            self.active_curated_track = Some(track.clone());
+            true
+        } else {
+            false
+        }
+    }
+
     pub fn step_track(&mut self, delta: isize) {
         if self.config.audio_source.kind == "local" && !self.library.music.is_empty() {
             let len = self.library.music.len();
@@ -462,7 +645,7 @@ impl KissaApp {
                 .position(|m| m.id == self.config.audio_source.id)
                 .unwrap_or(0);
             let next_idx = if self.config.shuffle && len > 1 {
-                (now_unix() as usize + cur + 1) % len
+                next_shuffled_index(cur, len)
             } else {
                 (cur as isize + delta).rem_euclid(len as isize) as usize
             };
@@ -470,12 +653,19 @@ impl KissaApp {
             self.play_local_track(&item, true);
             return;
         }
+        if self.step_station_track(&self.config.audio_source.id.clone(), delta, true) {
+            return;
+        }
         let len = BUILTIN_STATIONS.len();
         let cur = BUILTIN_STATIONS
             .iter()
             .position(|s| s.id == self.config.audio_source.id)
             .unwrap_or(0);
-        let next = (cur as isize + delta).rem_euclid(len as isize) as usize;
+        let next = if self.config.shuffle {
+            next_shuffled_index(cur, len)
+        } else {
+            (cur as isize + delta).rem_euclid(len as isize) as usize
+        };
         self.select_station(BUILTIN_STATIONS[next].id, true);
     }
 
@@ -669,8 +859,8 @@ impl KissaApp {
         self.audio.set_tape_cutoff(self.config.tape_cutoff_hz);
         self.audio.set_ambience(&self.config.ambience);
         if scene.audio_source.kind == "station" {
-            self.audio
-                .select_station(&scene.audio_source.id, self.audio.is_playing());
+            let playing = self.audio.is_playing();
+            self.activate_station(&scene.audio_source.id, playing);
         }
         self.save_config();
         self.append_history(&scene.name, &scene.mood, "scene", &scene.id);
@@ -1110,10 +1300,17 @@ impl KissaApp {
             .iter()
             .find(|s| s.id == self.config.audio_source.id)
             .unwrap_or(&BUILTIN_STATIONS[0]);
+        if let Some(track) = &self.active_curated_track {
+            return (
+                st.mood.to_string(),
+                track.title.clone(),
+                format!("{} · {} ({})", track.artist, st.display_name, track.license),
+            );
+        }
         (
             st.mood.to_string(),
             st.display_name.to_string(),
-            format!("{} listening", st.listeners),
+            format!("Offline Synth · {} BPM", st.bpm as i32),
         )
     }
 
@@ -1294,12 +1491,43 @@ impl KissaApp {
         self.audio.poll_cleanup();
 
         if self.audio.local_finished() {
-            if self.config.repeat_mode == "one" {
+            if self.config.audio_source.kind == "station" && self.active_curated_track.is_some() {
+                if self.config.repeat_mode == "one" {
+                    self.audio.seek_local(0.0);
+                } else if self.config.repeat_mode == "off" {
+                    self.audio.set_playing(false);
+                } else {
+                    let st_id = self.config.audio_source.id.clone();
+                    if !self.step_station_track(&st_id, 1, true) {
+                        if let Some(tr) = &self.active_curated_track {
+                            let _ = self.audio.play_local_file(tr.file_path.clone(), true);
+                        }
+                    }
+                }
+            } else if self.config.repeat_mode == "one" {
                 self.audio.seek_local(0.0);
             } else if self.config.repeat_mode == "all" {
                 self.step_track(1);
             } else {
                 self.audio.set_playing(false);
+            }
+        }
+
+        if let Some(done) = self.pack_downloader.take_completion() {
+            match done {
+                Ok(msg) => {
+                    self.reload_packs();
+                    if self.config.audio_source.kind == "station"
+                        && !self.config.prefer_synth_stations
+                        && self.active_curated_track.is_none()
+                    {
+                        let st_id = self.config.audio_source.id.clone();
+                        let playing = self.audio.is_playing();
+                        self.activate_station(&st_id, playing);
+                    }
+                    self.toast(msg);
+                }
+                Err(err) => self.toast(err),
             }
         }
 
@@ -1356,6 +1584,9 @@ impl eframe::App for KissaApp {
         self.sync_visual_media(ctx);
         self.media.poll_video_frame(ctx);
         self.tick_timers();
+        if self.pack_downloader.is_busy() {
+            ctx.request_repaint_after(Duration::from_millis(200));
+        }
         self.handle_shortcuts(ctx);
 
         // Handle OS drag-and-drop onto window
@@ -1438,7 +1669,9 @@ impl eframe::App for KissaApp {
                     .values()
                     .filter(|&&v| v > 0.01)
                     .count();
-            let local_progress = if self.config.audio_source.kind == "local" {
+            let local_progress = if self.config.audio_source.kind == "local"
+                || self.active_curated_track.is_some()
+            {
                 Some(self.audio.local_progress())
             } else {
                 None

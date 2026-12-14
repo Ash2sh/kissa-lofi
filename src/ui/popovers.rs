@@ -3,6 +3,7 @@ use crate::models::{
     builtin_eq_presets, eq_preset_description, scene_paired_sounds, EqPreset, PluginKind,
     PluginWidget, AMBIENT_CHANNELS, AMBIENT_MIX_PRESETS, BUILTIN_STATIONS,
 };
+use crate::packs::DOWNLOADABLE_PACKS;
 use crate::storage::now_unix;
 use crate::ui::icons::{
     paint_ambient_icon, paint_close, paint_dock_icon, paint_next, paint_pin, paint_prev,
@@ -625,11 +626,15 @@ fn render_eq(ui: &mut Ui, app: &mut KissaApp) {
 // --- 2. Music ---
 fn render_music(ui: &mut Ui, app: &mut KissaApp) {
     let lib_lbl = format!("Local Library ({})", app.library.music.len());
-    segmented_tabs(ui, &mut app.music_tab, &["Lofi Stations", &lib_lbl]);
+    segmented_tabs(
+        ui,
+        &mut app.music_tab,
+        &["Lofi Stations", &lib_lbl, "Music Packs"],
+    );
     ui.add_space(8.0);
 
     if app.music_tab == 0 {
-        // Mood filter pills
+        // Mood filter pills + Offline Synth Mode toggle
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = 5.0;
             for &(key, label) in &[
@@ -659,6 +664,18 @@ fn render_music(ui: &mut Ui, app: &mut KissaApp) {
                     app.music_mood_filter = key;
                 }
             }
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let mut synth_on = app.config.prefer_synth_stations;
+                if pill_toggle(ui, &mut synth_on)
+                    .on_hover_text(
+                        "Use built-in procedural offline synth instead of curated CC0 music tracks",
+                    )
+                    .changed()
+                {
+                    app.set_prefer_synth_stations(synth_on);
+                }
+                ui.label(body("Synth Mode", 11.0, TEXT_SECONDARY));
+            });
         });
         ui.add_space(8.0);
 
@@ -672,6 +689,18 @@ fn render_music(ui: &mut Ui, app: &mut KissaApp) {
                 for (i, st) in chunk.iter().enumerate() {
                     let active = app.config.audio_source.kind == "station"
                         && app.config.audio_source.id == st.id;
+                    let curated = app.curated_tracks_for_station(st.id);
+                    let curated_count = curated.len();
+                    let using_curated = !app.config.prefer_synth_stations && curated_count > 0;
+                    let now_caption = if active {
+                        app.active_curated_track
+                            .as_ref()
+                            .filter(|tr| tr.station_id == st.id)
+                            .map(|tr| format!("Now: {} — {}", tr.title, tr.artist))
+                    } else {
+                        None
+                    };
+
                     let resp = card_frame(active)
                         .show(&mut cols[i], |ui| {
                             ui.horizontal(|ui| {
@@ -682,8 +711,17 @@ fn render_music(ui: &mut Ui, app: &mut KissaApp) {
                                 );
                                 ui.label(semibold(st.mood, 10.0, col));
                                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                    let badge = if using_curated {
+                                        if curated_count == 1 {
+                                            "1 CC0".to_string()
+                                        } else {
+                                            format!("{curated_count} CC0")
+                                        }
+                                    } else {
+                                        format!("{} BPM · Synth", st.bpm as i32)
+                                    };
                                     ui.label(mono(
-                                        format!("{} BPM", st.bpm as i32),
+                                        badge,
                                         10.5,
                                         if active {
                                             ACCENT_AMBER_LIGHT
@@ -694,7 +732,11 @@ fn render_music(ui: &mut Ui, app: &mut KissaApp) {
                                 });
                             });
                             ui.label(semibold(st.display_name, 12.5, TEXT_PRIMARY));
-                            ui.label(body(st.description, 10.8, TEXT_SECONDARY));
+                            if let Some(caption) = now_caption {
+                                ui.label(semibold(caption, 10.6, ACCENT_AMBER_LIGHT));
+                            } else {
+                                ui.label(body(st.description, 10.8, TEXT_SECONDARY));
+                            }
                         })
                         .response
                         .interact(Sense::click());
@@ -705,7 +747,7 @@ fn render_music(ui: &mut Ui, app: &mut KissaApp) {
             });
             ui.add_space(6.0);
         }
-    } else {
+    } else if app.music_tab == 1 {
         if app.config.audio_source.kind == "local" {
             let (cur, dur) = app.audio.local_progress();
             card_frame(false).show(ui, |ui| {
@@ -828,6 +870,166 @@ fn render_music(ui: &mut Ui, app: &mut KissaApp) {
                 ui.add_space(4.0);
             }
         }
+    } else {
+        // Music Packs tab (installed CC0 starter/expansion packs + 1-click CC0 downloads)
+        let active_curated_id = app.active_curated_track.as_ref().map(|t| t.id.clone());
+        let packs_snapshot = app.packs.clone();
+
+        section_label(ui, &format!("Installed Packs ({})", packs_snapshot.len()));
+        ui.add_space(4.0);
+
+        if packs_snapshot.is_empty() {
+            card_frame(false).show(ui, |ui| {
+                ui.label(body(
+                    "No curated music packs found — Kissa stations are running on the built-in offline synth fallback.",
+                    11.2,
+                    TEXT_SECONDARY,
+                ));
+            });
+            ui.add_space(6.0);
+        } else {
+            for pack in &packs_snapshot {
+                card_frame(false).show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(semibold(&pack.name, 12.5, TEXT_PRIMARY))
+                            .on_hover_text(pack.dir.display().to_string());
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if !pack.bundled && action_btn(ui, "Remove", false).clicked() {
+                                app.delete_user_pack(&pack.id);
+                            }
+                            ui.label(mono(
+                                if pack.bundled {
+                                    format!("Built-in · {}", pack.license)
+                                } else {
+                                    format!("Installed · {}", pack.license)
+                                },
+                                10.2,
+                                ACCENT_AMBER_LIGHT,
+                            ));
+                        });
+                    });
+                    ui.label(body(&pack.description, 10.8, TEXT_SECONDARY));
+                    ui.add_space(4.0);
+                    for tr in &pack.tracks {
+                        let is_playing = active_curated_id.as_deref() == Some(tr.id.as_str());
+                        let row_resp = card_frame(is_playing)
+                            .show(ui, |ui| {
+                                ui.horizontal(|ui| {
+                                    ui.label(mono(&tr.mood, 9.8, ACCENT_AMBER));
+                                    ui.label(semibold(&tr.title, 11.6, TEXT_PRIMARY));
+                                    ui.label(body(
+                                        format!(
+                                            "— {} · ~{} BPM · {}",
+                                            tr.artist,
+                                            tr.bpm_hint,
+                                            format_clock(tr.duration_secs.max(0.0) as u32)
+                                        ),
+                                        10.6,
+                                        TEXT_SECONDARY,
+                                    ));
+                                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                        ui.hyperlink_to(
+                                            mono("CC0 ↗", 9.8, TEXT_MUTED),
+                                            &tr.source_url,
+                                        )
+                                        .on_hover_text(&tr.source_url);
+                                        ui.label(mono(
+                                            if is_playing { "PLAYING" } else { "PLAY" },
+                                            10.0,
+                                            if is_playing {
+                                                ACCENT_AMBER_LIGHT
+                                            } else {
+                                                TEXT_MUTED
+                                            },
+                                        ));
+                                    });
+                                });
+                            })
+                            .response
+                            .interact(Sense::click())
+                            .on_hover_text(format!(
+                                "Source ({}): {}\nClick to play immediately",
+                                tr.license, tr.source_url
+                            ));
+                        if row_resp.clicked() {
+                            app.play_curated_track(tr, true);
+                        }
+                        ui.add_space(3.0);
+                    }
+                });
+                ui.add_space(6.0);
+            }
+        }
+
+        ui.add_space(4.0);
+        section_label(ui, "Downloadable CC0 Expansion Packs");
+        ui.add_space(4.0);
+
+        let dl = app.pack_downloader.progress();
+        for spec in DOWNLOADABLE_PACKS {
+            let is_installed = packs_snapshot.iter().any(|p| p.id == spec.id);
+            let is_downloading = dl.active_pack_id.as_deref() == Some(spec.id);
+
+            card_frame(is_installed).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(semibold(spec.name, 12.2, TEXT_PRIMARY));
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        ui.label(mono(
+                            format!(
+                                "{} tracks · {} · {}",
+                                spec.tracks.len(),
+                                spec.approx_mb,
+                                spec.license
+                            ),
+                            10.2,
+                            TEXT_MUTED,
+                        ));
+                    });
+                });
+                ui.label(body(spec.description, 10.8, TEXT_SECONDARY));
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    if is_downloading {
+                        ui.label(body(
+                            format!(
+                                "{} ({}/{})",
+                                dl.status_label, dl.track_index, dl.total_tracks
+                            ),
+                            10.8,
+                            ACCENT_AMBER_LIGHT,
+                        ));
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if action_btn(ui, "Cancel", false).clicked() {
+                                app.cancel_pack_download();
+                            }
+                        });
+                    } else if is_installed {
+                        ui.label(mono("Installed in local packs", 10.5, ACCENT_AMBER_LIGHT));
+                    } else {
+                        ui.add_enabled_ui(dl.active_pack_id.is_none(), |ui| {
+                            if action_btn(ui, "Download Pack", true).clicked() {
+                                app.start_pack_download(spec.id);
+                            }
+                        });
+                    }
+                });
+            });
+            ui.add_space(6.0);
+        }
+
+        ui.horizontal(|ui| {
+            ui.label(body(
+                "All curated packs are verified CC0 1.0 Public Domain (see CREDITS.md).",
+                10.5,
+                TEXT_MUTED,
+            ));
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if action_btn(ui, "Rescan Packs", false).clicked() {
+                    app.reload_packs();
+                    app.toast(format!("Loaded {} curated packs", app.packs.len()));
+                }
+            });
+        });
     }
 }
 
