@@ -1,15 +1,17 @@
+use crate::models::WELCOME_VIBES;
 use crate::ui::icons::{
     paint_chevron, paint_close, paint_dock_icon, paint_eco_leaf, paint_eye, paint_fullscreen,
     paint_menu, paint_pin, paint_play_pause, paint_vinyl_disc,
 };
 use crate::ui::popovers::format_clock;
+use crate::ui::scenes::BUILTIN_CANVAS_SCENES;
 use crate::ui::theme::{
-    body, elevated_glass_frame, glass_frame, mono, paint_top_specular, semibold, ACCENT_AMBER,
-    ACCENT_AMBER_BG, ACCENT_AMBER_BORDER, ACCENT_AMBER_LIGHT, ACCENT_ROSE, BORDER_SUBTLE,
-    GLASS_CARD, GLASS_CARD_HOVER, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY,
+    body, card_frame, elevated_glass_frame, glass_frame, mono, paint_top_specular, semibold,
+    ACCENT_AMBER, ACCENT_AMBER_BG, ACCENT_AMBER_BORDER, ACCENT_AMBER_LIGHT, ACCENT_ROSE,
+    BORDER_SUBTLE, GLASS_CARD, GLASS_CARD_HOVER, TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY,
 };
 use crate::ui::widgets::{
-    circular_timer_ring, glass_circle_btn, icon_small_btn, pill_toggle, section_label,
+    action_btn, circular_timer_ring, glass_circle_btn, icon_small_btn, pill_toggle, section_label,
 };
 use crate::ui::{ActivePanel, KissaApp};
 use chrono::Local;
@@ -365,6 +367,19 @@ fn show_overflow_menu(ctx: &egui::Context, app: &mut KissaApp) {
                 }
 
                 ui.separator();
+                if ui
+                    .add_sized(
+                        [ui.available_width(), 26.0],
+                        egui::Button::new(body("Welcome Vibe Picker", 11.5, TEXT_PRIMARY))
+                            .fill(GLASS_CARD_HOVER)
+                            .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+                            .corner_radius(CornerRadius::same(7)),
+                    )
+                    .clicked()
+                {
+                    app.menu_open = false;
+                    app.open_welcome_picker();
+                }
                 ui.horizontal(|ui| {
                     if ui
                         .add(
@@ -605,4 +620,232 @@ pub fn show_drop_overlay(ctx: &egui::Context) {
                 });
             });
         });
+}
+
+pub fn show_welcome_vibe_picker(ctx: &egui::Context, app: &mut KissaApp) {
+    app.ensure_room_thumbnails(ctx);
+
+    let screen = ctx.screen_rect();
+    ctx.layer_painter(egui::LayerId::new(
+        Order::Middle,
+        egui::Id::new("kissa_welcome_scrim"),
+    ))
+    .rect_filled(
+        screen,
+        CornerRadius::ZERO,
+        Color32::from_rgba_unmultiplied(10, 8, 15, 118),
+    );
+
+    let modal_w = (screen.width() - 48.0).clamp(480.0, 616.0);
+
+    egui::Area::new(egui::Id::new("kissa_welcome_modal"))
+        .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
+        .order(Order::Foreground)
+        .show(ctx, |ui| {
+            let frame_resp = elevated_glass_frame(18, Margin::same(18)).show(ui, |ui| {
+                ui.set_width(modal_w);
+
+                // Header
+                ui.horizontal(|ui| {
+                    let (disc_r, _) = ui.allocate_exact_size(Vec2::splat(30.0), Sense::hover());
+                    paint_vinyl_disc(
+                        ui.painter(),
+                        disc_r,
+                        ACCENT_AMBER,
+                        app.vinyl_angle,
+                        true,
+                    );
+                    ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = 2.0;
+                        ui.label(semibold("Welcome to Kissa", 18.5, TEXT_PRIMARY));
+                        ui.label(body(
+                            "Pick a cozy starting room & soundtrack — 100% offline, customize anything anytime.",
+                            11.5,
+                            TEXT_SECONDARY,
+                        ));
+                    });
+                    ui.with_layout(Layout::right_to_left(Align::TOP), |ui| {
+                        if icon_small_btn(ui, 26.0, false, "Skip (Esc)", paint_close).clicked() {
+                            app.dismiss_welcome_picker();
+                        }
+                    });
+                });
+
+                ui.add_space(10.0);
+
+                // 2x2 starter vibe grid
+                for (chunk_idx, chunk) in WELCOME_VIBES.chunks(2).enumerate() {
+                    ui.columns(2, |cols| {
+                        for (col_idx, vibe) in chunk.iter().enumerate() {
+                            let idx = chunk_idx * 2 + col_idx;
+                            let selected = app.welcome_selected_idx == idx;
+                            let thumb_opt = if !app.config.prefer_vector_rooms {
+                                app.room_thumbs.get(vibe.room_id)
+                            } else {
+                                None
+                            };
+                            let accent = Color32::from_rgb(
+                                vibe.accent_rgb[0],
+                                vibe.accent_rgb[1],
+                                vibe.accent_rgb[2],
+                            );
+
+                            let resp = card_frame(selected)
+                                .show(&mut cols[col_idx], |ui| {
+                                    let thumb_h = 66.0_f32;
+                                    let (bar_r, _) = ui.allocate_exact_size(
+                                        Vec2::new(ui.available_width(), thumb_h),
+                                        Sense::hover(),
+                                    );
+                                    if let Some(tex) = thumb_opt {
+                                        ui.painter().image(
+                                            tex.id(),
+                                            bar_r,
+                                            Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+                                            Color32::WHITE,
+                                        );
+                                        ui.painter().rect_stroke(
+                                            bar_r,
+                                            CornerRadius::same(6),
+                                            Stroke::new(
+                                                1.0_f32,
+                                                if selected {
+                                                    ACCENT_AMBER_BORDER
+                                                } else {
+                                                    BORDER_SUBTLE
+                                                },
+                                            ),
+                                            egui::StrokeKind::Inside,
+                                        );
+                                    } else {
+                                        let swatch = BUILTIN_CANVAS_SCENES
+                                            .iter()
+                                            .find(|s| s.id == vibe.room_id)
+                                            .map(|s| s.swatch)
+                                            .unwrap_or([accent, ACCENT_ROSE]);
+                                        paint_welcome_swatch(
+                                            ui.painter(),
+                                            bar_r,
+                                            swatch[0],
+                                            swatch[1],
+                                        );
+                                    }
+
+                                    ui.add_space(5.0);
+                                    ui.horizontal(|ui| {
+                                        ui.label(semibold(vibe.mood, 9.8, accent));
+                                        ui.with_layout(
+                                            Layout::right_to_left(Align::Center),
+                                            |ui| {
+                                                ui.label(mono(
+                                                    vibe.ambience_label,
+                                                    10.0,
+                                                    if selected {
+                                                        ACCENT_AMBER_LIGHT
+                                                    } else {
+                                                        TEXT_MUTED
+                                                    },
+                                                ));
+                                            },
+                                        );
+                                    });
+                                    ui.label(semibold(vibe.title, 12.8, TEXT_PRIMARY));
+                                    ui.label(body(vibe.subtitle, 10.6, TEXT_SECONDARY));
+                                })
+                                .response
+                                .interact(Sense::click())
+                                .on_hover_text("Click to live-preview · Double-click to start");
+
+                            if resp.double_clicked() {
+                                app.apply_welcome_vibe_and_start(idx);
+                            } else if resp.clicked() {
+                                app.preview_welcome_vibe(idx);
+                            }
+                        }
+                    });
+                    ui.add_space(6.0);
+                }
+
+                ui.add_space(2.0);
+
+                // Compact quick preferences strip
+                Frame::new()
+                    .fill(GLASS_CARD)
+                    .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+                    .corner_radius(CornerRadius::same(10))
+                    .inner_margin(Margin::symmetric(12, 7))
+                    .show(ui, |ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing.x = 12.0;
+
+                            let mut keep_amb = app.config.keep_ambience_when_paused;
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing.x = 6.0;
+                                if pill_toggle(ui, &mut keep_amb).changed() {
+                                    app.set_keep_ambience_when_paused(keep_amb);
+                                }
+                                ui.label(body("Ambience when paused", 11.2, TEXT_SECONDARY));
+                            });
+
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing.x = 6.0;
+                                if pill_toggle(ui, &mut app.config.clock_24h).changed() {
+                                    app.save_config();
+                                }
+                                ui.label(body("24h Clock", 11.2, TEXT_SECONDARY));
+                            });
+
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing.x = 6.0;
+                                if pill_toggle(ui, &mut app.config.visual_fx.low_power_mode)
+                                    .changed()
+                                {
+                                    app.save_config();
+                                }
+                                ui.label(body("Low-Power", 11.2, TEXT_SECONDARY));
+                            });
+                        });
+                    });
+
+                ui.add_space(10.0);
+
+                // Footer CTA row
+                ui.horizontal(|ui| {
+                    if action_btn(ui, "Skip for now", false).clicked() {
+                        app.dismiss_welcome_picker();
+                    }
+                    ui.label(mono(
+                        "1-4 preview · Enter start · Esc skip",
+                        10.0,
+                        TEXT_MUTED,
+                    ));
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        ui.scope(|ui| {
+                            ui.spacing_mut().button_padding = Vec2::new(16.0, 7.0);
+                            if action_btn(ui, "Start Listening", true).clicked() {
+                                app.apply_welcome_vibe_and_start(app.welcome_selected_idx);
+                            }
+                        });
+                    });
+                });
+            });
+            paint_top_specular(ui.painter(), frame_resp.response.rect, 18.0);
+        });
+}
+
+fn paint_welcome_swatch(painter: &egui::Painter, rect: Rect, left: Color32, right: Color32) {
+    let mut mesh = egui::Mesh::default();
+    mesh.colored_vertex(rect.left_top(), left);
+    mesh.colored_vertex(rect.right_top(), right);
+    mesh.colored_vertex(rect.left_bottom(), left);
+    mesh.colored_vertex(rect.right_bottom(), right);
+    mesh.add_triangle(0, 1, 2);
+    mesh.add_triangle(1, 3, 2);
+    painter.add(egui::Shape::mesh(mesh));
+    painter.rect_stroke(
+        rect,
+        CornerRadius::same(6),
+        Stroke::new(1.0_f32, BORDER_SUBTLE),
+        egui::StrokeKind::Inside,
+    );
 }

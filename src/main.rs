@@ -30,6 +30,7 @@ fn parse_startup_overrides() -> StartupOverrides {
         rain_level: None,
         apply_wasm_tape: false,
         screenshot_path: None,
+        show_welcome: false,
     };
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -56,6 +57,7 @@ fn parse_startup_overrides() -> StartupOverrides {
                     ov.screenshot_path = Some(PathBuf::from(p));
                 }
             }
+            "--welcome" => ov.show_welcome = true,
             _ => {}
         }
     }

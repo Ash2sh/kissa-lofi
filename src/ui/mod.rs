@@ -11,7 +11,7 @@ use crate::models::{
     builtin_eq_presets, AppConfig, AudioSourceRef, DockModuleSpec, EqPreset, FocusTask,
     HistoryEntry, LibrarySnapshot, LofiStation, MediaItem, MediaKind, PluginHostCommand,
     PluginPanelView, PluginRegistrySnapshot, ScenePreset, VisualSource, AMBIENT_CHANNELS,
-    BUILTIN_STATIONS,
+    BUILTIN_STATIONS, WELCOME_VIBES,
 };
 use crate::packs::{
     discover_packs, discover_visual_packs, ffmpeg_available, remove_user_pack, remove_visual_pack,
@@ -23,6 +23,7 @@ use crate::storage::{classify_media_path, now_unix, strip_windows_verbatim_prefi
 use crate::ui::dock::{show_dock, DockViewState};
 use crate::ui::hud::{
     show_drop_overlay, show_now_playing_overlay, show_pinned_focus_widget, show_top_hud,
+    show_welcome_vibe_picker,
 };
 use crate::ui::popovers::show_active_popover;
 use crate::ui::scenes::{SceneRenderer, BUILTIN_CANVAS_SCENES};
@@ -65,6 +66,7 @@ pub struct StartupOverrides {
     pub rain_level: Option<f32>,
     pub apply_wasm_tape: bool,
     pub screenshot_path: Option<PathBuf>,
+    pub show_welcome: bool,
 }
 
 pub struct KissaApp {
@@ -93,6 +95,8 @@ pub struct KissaApp {
     pub menu_open: bool,
     pub more_tray_open: bool,
     pub device_picker_open: bool,
+    pub welcome_open: bool,
+    pub welcome_selected_idx: usize,
     pub audio_devices: Vec<String>,
 
     // UI transient inputs & sub-tabs
@@ -210,6 +214,12 @@ impl KissaApp {
         }
 
         let focus_remaining_sec = config.focus_minutes.max(1) * 60;
+        let welcome_open = overrides.show_welcome
+            || (!config.onboarding_completed && overrides.screenshot_path.is_none());
+        let welcome_selected_idx = WELCOME_VIBES
+            .iter()
+            .position(|v| v.room_id == config.visual.id)
+            .unwrap_or(0);
 
         Self {
             storage,
@@ -236,6 +246,8 @@ impl KissaApp {
             menu_open: false,
             more_tray_open: false,
             device_picker_open: false,
+            welcome_open,
+            welcome_selected_idx,
             audio_devices,
             music_tab: 0,
             visuals_tab: 0,
@@ -986,6 +998,86 @@ impl KissaApp {
         self.toast(format!("Scene: {}", scene.name));
     }
 
+    pub fn open_welcome_picker(&mut self) {
+        self.close_panel();
+        self.hud_hidden = false;
+        self.welcome_selected_idx = WELCOME_VIBES
+            .iter()
+            .position(|v| v.room_id == self.config.visual.id)
+            .unwrap_or(0);
+        self.welcome_open = true;
+    }
+
+    fn apply_welcome_vibe_settings(&mut self, idx: usize) {
+        let safe_idx = idx.min(WELCOME_VIBES.len().saturating_sub(1));
+        let vibe = &WELCOME_VIBES[safe_idx];
+        self.config.active_scene_id = vibe.scene_id.to_string();
+
+        let room_name = BUILTIN_CANVAS_SCENES
+            .iter()
+            .find(|s| s.id == vibe.room_id)
+            .map(|s| s.name)
+            .unwrap_or(vibe.title);
+        self.config.visual = VisualSource {
+            kind: "canvas".to_string(),
+            id: vibe.room_id.to_string(),
+            label: room_name.to_string(),
+        };
+        self.pending_visual_init = true;
+
+        self.config.visual_fx.rain_overlay = vibe.rain_overlay;
+        self.config.visual_fx.snow_overlay = vibe.snow_overlay;
+        self.config.visual_fx.warm_tint = vibe.warm_tint;
+
+        if let Some(eq) = builtin_eq_presets()
+            .into_iter()
+            .find(|p| p.id == vibe.eq_preset_id)
+        {
+            self.config.eq_preset_id = eq.id;
+            self.config.eq_bands = eq.bands;
+            self.config.tape_cutoff_hz = eq.tape_cutoff_hz;
+            self.audio.set_eq(self.config.eq_bands);
+            self.audio.set_tape_cutoff(self.config.tape_cutoff_hz);
+        }
+
+        self.config.ambience.clear();
+        for &(ch, level) in vibe.ambience {
+            self.config.ambience.insert(ch.to_string(), level);
+        }
+        self.audio.set_ambience(&self.config.ambience);
+    }
+
+    pub fn preview_welcome_vibe(&mut self, idx: usize) {
+        let safe_idx = idx.min(WELCOME_VIBES.len().saturating_sub(1));
+        self.welcome_selected_idx = safe_idx;
+        self.apply_welcome_vibe_settings(safe_idx);
+    }
+
+    pub fn apply_welcome_vibe_and_start(&mut self, idx: usize) {
+        let safe_idx = idx.min(WELCOME_VIBES.len().saturating_sub(1));
+        self.welcome_selected_idx = safe_idx;
+        self.apply_welcome_vibe_settings(safe_idx);
+
+        let vibe = &WELCOME_VIBES[safe_idx];
+        let st = self.activate_station(vibe.station_id, true);
+        self.config.audio_source = AudioSourceRef {
+            kind: "station".to_string(),
+            id: st.id.to_string(),
+            label: st.display_name.to_string(),
+        };
+        self.config.onboarding_completed = true;
+        self.welcome_open = false;
+        self.save_config();
+        self.append_history(vibe.title, vibe.mood, "scene", vibe.scene_id);
+        self.toast(format!("Welcome to Kissa · {}", vibe.title));
+    }
+
+    pub fn dismiss_welcome_picker(&mut self) {
+        self.config.onboarding_completed = true;
+        self.welcome_open = false;
+        self.save_config();
+    }
+
     pub fn save_current_scene(&mut self, name: String, mood: String) {
         let sc = ScenePreset {
             id: format!("user-scene-{}", now_unix()),
@@ -1530,6 +1622,32 @@ impl KissaApp {
     }
 
     fn handle_shortcuts(&mut self, ctx: &egui::Context) {
+        if self.welcome_open {
+            ctx.input(|i| {
+                if i.key_pressed(Key::Escape) {
+                    self.dismiss_welcome_picker();
+                } else if i.key_pressed(Key::Enter) {
+                    self.apply_welcome_vibe_and_start(self.welcome_selected_idx);
+                } else if i.key_pressed(Key::ArrowRight) || i.key_pressed(Key::ArrowDown) {
+                    self.preview_welcome_vibe(
+                        (self.welcome_selected_idx + 1) % WELCOME_VIBES.len(),
+                    );
+                } else if i.key_pressed(Key::ArrowLeft) || i.key_pressed(Key::ArrowUp) {
+                    let prev =
+                        (self.welcome_selected_idx + WELCOME_VIBES.len() - 1) % WELCOME_VIBES.len();
+                    self.preview_welcome_vibe(prev);
+                } else if i.key_pressed(Key::Num1) {
+                    self.preview_welcome_vibe(0);
+                } else if i.key_pressed(Key::Num2) {
+                    self.preview_welcome_vibe(1);
+                } else if i.key_pressed(Key::Num3) {
+                    self.preview_welcome_vibe(2);
+                } else if i.key_pressed(Key::Num4) {
+                    self.preview_welcome_vibe(3);
+                }
+            });
+            return;
+        }
         if ctx.wants_keyboard_input() {
             if ctx.input(|i| i.key_pressed(Key::Escape)) {
                 self.close_panel();
@@ -1736,6 +1854,7 @@ impl eframe::App for KissaApp {
             || self.active_panel.is_some()
             || self.menu_open
             || self.more_tray_open
+            || self.welcome_open
             || self.screenshot_target.is_some()
             || self.last_pointer_activity.elapsed() < Duration::from_secs(6);
         let target_alpha = if keep_hud_bright { 1.0_f32 } else { 0.18_f32 };
@@ -1770,8 +1889,10 @@ impl eframe::App for KissaApp {
                 );
             });
 
-        // Clean 3-zone Warm Jazz Kissa HUD
-        if !self.hud_hidden {
+        // Clean 3-zone Warm Jazz Kissa HUD (or First-Run Welcome Vibe Picker)
+        if self.welcome_open {
+            show_welcome_vibe_picker(ctx, self);
+        } else if !self.hud_hidden {
             show_top_hud(ctx, self);
             show_now_playing_overlay(ctx, self);
             show_pinned_focus_widget(ctx, self);

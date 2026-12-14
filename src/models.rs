@@ -236,6 +236,8 @@ pub struct AppConfig {
     pub prefer_synth_stations: bool,
     #[serde(default)]
     pub prefer_vector_rooms: bool,
+    #[serde(default = "default_true")]
+    pub onboarding_completed: bool,
 }
 
 impl Default for AppConfig {
@@ -283,6 +285,7 @@ impl Default for AppConfig {
             extra_sound_files: Vec::new(),
             prefer_synth_stations: false,
             prefer_vector_rooms: false,
+            onboarding_completed: false,
         }
     }
 }
@@ -457,6 +460,23 @@ pub struct AmbientMixPreset {
     pub channels: &'static [(&'static str, f32)],
 }
 
+#[derive(Debug, Clone)]
+pub struct WelcomeVibeSpec {
+    pub scene_id: &'static str,
+    pub title: &'static str,
+    pub mood: &'static str,
+    pub subtitle: &'static str,
+    pub room_id: &'static str,
+    pub station_id: &'static str,
+    pub eq_preset_id: &'static str,
+    pub rain_overlay: f32,
+    pub snow_overlay: f32,
+    pub warm_tint: f32,
+    pub ambience: &'static [(&'static str, f32)],
+    pub ambience_label: &'static str,
+    pub accent_rgb: [u8; 3],
+}
+
 pub const BUILTIN_STATIONS: &[LofiStation] = &[
     LofiStation {
         id: "focus-zone-relax-mellow",
@@ -629,6 +649,69 @@ pub const AMBIENT_MIX_PRESETS: &[AmbientMixPreset] = &[
     },
 ];
 
+pub const WELCOME_VIBES: &[WelcomeVibeSpec] = &[
+    WelcomeVibeSpec {
+        scene_id: "rainy-window-chill",
+        title: "Rainy Café Focus",
+        mood: "CHILLING",
+        subtitle: "Rainy window, soft piano & dusty vinyl",
+        room_id: "rainy-window-cat",
+        station_id: "focus-zone-relax-mellow",
+        eq_preset_id: "warm-lofi",
+        rain_overlay: 0.55,
+        snow_overlay: 0.0,
+        warm_tint: 0.10,
+        ambience: &[("rain", 0.52), ("vinyl", 0.22)],
+        ambience_label: "Rain + Vinyl",
+        accent_rgb: [244, 169, 80],
+    },
+    WelcomeVibeSpec {
+        scene_id: "midnight-starlight",
+        title: "Midnight Deep Study",
+        mood: "FOCUSING",
+        subtitle: "Attic starlight, steady Rhodes & night air",
+        room_id: "midnight-starlight",
+        station_id: "midnight-study-rhodes",
+        eq_preset_id: "focus-clarity",
+        rain_overlay: 0.0,
+        snow_overlay: 0.0,
+        warm_tint: 0.04,
+        ambience: &[("wind", 0.34), ("forest", 0.24)],
+        ambience_label: "Night Wind + Forest",
+        accent_rgb: [167, 139, 250],
+    },
+    WelcomeVibeSpec {
+        scene_id: "neon-rain-skyline",
+        title: "Neon Tokyo Drift",
+        mood: "DRIFTING",
+        subtitle: "Midnight skyline, rainstorm & dub keys",
+        room_id: "neon-rain-skyline",
+        station_id: "tokyo-afterhours-dub",
+        eq_preset_id: "late-night",
+        rain_overlay: 0.65,
+        snow_overlay: 0.0,
+        warm_tint: 0.0,
+        ambience: &[("rain", 0.62), ("thunder", 0.26)],
+        ambience_label: "Rain + Thunder",
+        accent_rgb: [229, 122, 141],
+    },
+    WelcomeVibeSpec {
+        scene_id: "warm-hearth-dusk",
+        title: "Warm Sunset Unwind",
+        mood: "UNWINDING",
+        subtitle: "Golden dusk desk, crackling hearth & tape",
+        room_id: "warm-study-dusk",
+        station_id: "sleepy-sunset-tape",
+        eq_preset_id: "radio-vinyl",
+        rain_overlay: 0.0,
+        snow_overlay: 0.0,
+        warm_tint: 0.22,
+        ambience: &[("fireplace", 0.46), ("vinyl", 0.24)],
+        ambience_label: "Fireplace + Vinyl",
+        accent_rgb: [245, 158, 11],
+    },
+];
+
 pub fn scene_paired_sounds(visual_id: &str) -> &'static [&'static str] {
     match visual_id {
         "rainy-window-cat" => &["rain", "vinyl", "wind"],
@@ -708,5 +791,35 @@ mod tests {
         assert!(cfg.extra_sound_files.is_empty());
         assert!(!cfg.prefer_synth_stations);
         assert!(!cfg.prefer_vector_rooms);
+        assert!(cfg.onboarding_completed);
+    }
+
+    #[test]
+    fn default_config_enables_first_run_welcome_and_vibes_are_valid() {
+        let cfg = AppConfig::default();
+        assert!(!cfg.onboarding_completed);
+        assert_eq!(WELCOME_VIBES.len(), 4);
+
+        let eqs = builtin_eq_presets();
+        for vibe in WELCOME_VIBES {
+            assert!(
+                BUILTIN_STATIONS.iter().any(|s| s.id == vibe.station_id),
+                "invalid station id in welcome vibe: {}",
+                vibe.station_id
+            );
+            assert!(
+                eqs.iter().any(|e| e.id == vibe.eq_preset_id),
+                "invalid eq preset id in welcome vibe: {}",
+                vibe.eq_preset_id
+            );
+            for &(ch_id, level) in vibe.ambience {
+                assert!(
+                    AMBIENT_CHANNELS.iter().any(|c| c.id == ch_id),
+                    "invalid ambient channel in welcome vibe: {}",
+                    ch_id
+                );
+                assert!((0.0..=1.0).contains(&level));
+            }
+        }
     }
 }

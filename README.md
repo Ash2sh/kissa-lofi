@@ -109,12 +109,13 @@ Every control fits cleanly into the compact bottom bar and responds to the keybo
 - [x] Everyday-user-first `README.md` redesign with technical documentation organized below
 - [x] Curated CC0 1.0 lofi Starter Pack (`assets/music/starter/`) + 1-click downloadable Music Packs (`CREDITS.md`, keeping offline synth fallback)
 - [x] Illustrated `1280×720` `.webp` default rooms (`assets/visuals/rooms/`) + 1-click downloadable CC0/CC-BY Video Scene Packs (`Visuals → Scene Packs`)
+- [x] First-run Welcome Vibe Picker with 4 illustrated room + CC0 soundtrack presets and live room preview (re-open anytime from `≡` Menu)
 
 ### Coming Next
 
 **Music, Rooms & Everyday Polish**
-- [ ] First-run Welcome Vibe Picker (instant cozy setup on very first launch)
 - [ ] Optional automatic time-of-day room shifts (e.g., warm dusk → late-night skyline)
+- [ ] Real-world CC0 ambient soundscape packs (1-click downloadable rain, café murmur, hearth & nature loops)
 
 **Library & Focus**
 - [ ] Local playlists, favorites, `.m3u` support, and optional live internet radio streams (Icecast / HTTP)
